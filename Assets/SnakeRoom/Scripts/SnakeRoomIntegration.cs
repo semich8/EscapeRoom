@@ -20,6 +20,7 @@ public class SnakeRoomIntegration : MonoBehaviour
 
     SerpentDoor m_Door;
     Component m_Story;
+    System.Type m_StoryType;
     float m_Next, m_Give = 600f;
     bool m_Entered;
 
@@ -46,7 +47,10 @@ public class SnakeRoomIntegration : MonoBehaviour
             return;
         if (m_Door == null)
         {
-            m_Story = FindFirstObjectByType(System.Type.GetType("Room2Story")) as Component;
+            // "Room2Story" belongs to a room that may not exist in this project yet: look the type up once and wait quietly (no error) if it is missing.
+            if (m_StoryType == null) m_StoryType = System.Type.GetType("Room2Story");
+            if (m_StoryType == null) return;
+            m_Story = FindFirstObjectByType(m_StoryType) as Component;
             if (m_Story == null)
                 return;
             var field = m_Story.GetType().GetField("door", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
