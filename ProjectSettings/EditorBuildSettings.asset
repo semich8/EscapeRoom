@@ -9,6 +9,9 @@ EditorBuildSettings:
     path: Assets/Scenes/Opening.unity
     guid: f01fcbad221cefb4e85d1de8988f32fb
   - enabled: 1
+    path: Assets/Scenes/Intro_Cutscene.unity
+    guid: 132a07b2475de674780213de27289141
+  - enabled: 1
     path: Assets/Scenes/SnakeRoom.unity
     guid: 0f2a6d14f8b2ba74ebf04ef68949d944
   - enabled: 1

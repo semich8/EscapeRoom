@@ -44,6 +44,15 @@ public class GameHUD : MonoBehaviour
     [Header("Message panel (angles in degrees from the view centre, sizes in meters)")]
     [SerializeField] private float distance = 1.5f;
     [SerializeField] private float messagePitch = -21f;
+    [Header("Message tuning (easy to adjust)")]
+    [Tooltip("The message panel is lifted by this many degrees (added to the pitch above, so an old scene value still works).")]
+    [SerializeField] private float messageRaiseDegrees = 6f;
+    [Tooltip("Timed messages shorter than 4 s (short feedback) are shown for this fraction of their time.")]
+    [SerializeField] private float shortMessageScale = 0.65f;
+    [Tooltip("Timed messages of 4 to 8 s.")]
+    [SerializeField] private float normalMessageScale = 0.72f;
+    [Tooltip("Timed messages of 8 s or more (essential instructions) keep most of their time.")]
+    [SerializeField] private float longMessageScale = 0.9f;
     [SerializeField] private float messageWidth = 1.15f;
     [SerializeField] private float messageFontSize = 0.6f;
     [SerializeField] private float hintFontSize = 0.34f;
@@ -199,6 +208,8 @@ public class GameHUD : MonoBehaviour
     {
         if (string.IsNullOrEmpty(text))
             return;
+        if (seconds > 0f)
+            seconds = Mathf.Max(1.2f, seconds * (seconds < 4f ? shortMessageScale : seconds < 8f ? normalMessageScale : longMessageScale));
         m_Messages.Enqueue(new Message { text = text, seconds = seconds, style = style });
         if (m_MessageRoutine == null)
             m_MessageRoutine = StartCoroutine(MessageLoop());
@@ -319,7 +330,7 @@ public class GameHUD : MonoBehaviour
         // Message panel.
         m_MessagePanel = new GameObject("MessagePanel").transform;
         m_MessagePanel.SetParent(m_Root, false);
-        Place(m_MessagePanel, 0f, messagePitch, distance);
+        Place(m_MessagePanel, 0f, messagePitch + messageRaiseDegrees, distance);
         m_MessageBorder = new Panel("Border", m_MessagePanel, panelMaterial, ring, QueueBorder);
         m_MessageBorder.SetColor(borderColor);
         m_MessageBackground = new Panel("Background", m_MessagePanel, panelMaterial, circle, QueuePanel);
@@ -638,7 +649,7 @@ public class GameHUD : MonoBehaviour
                     var hint = accentColor;
                     hint.a = ready ? Mathf.Clamp01((shown - minSecondsBeforeDismiss) * 3f) * (0.65f + 0.3f * Mathf.Sin(shown * 3.5f)) : 0f;
                     m_Hint.color = hint;
-                    if ((ready && m_ContinuePressed) || shown >= maxSecondsOnScreen)
+                    if ((ready && m_ContinuePressed) || shown >= maxSecondsOnScreen * normalMessageScale)
                         break;
                 }
                 else if (shown >= message.seconds || m_ContinuePressed)

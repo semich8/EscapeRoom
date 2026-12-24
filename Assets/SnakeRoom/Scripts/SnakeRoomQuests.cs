@@ -48,7 +48,7 @@ public class SnakeRoomQuests : MonoBehaviour
     public string stepFire = "הדליקו את קערת האש כדי להסיח את דעתו של הבסיליסק";
     public string stepFlames = "כבו את הלהבות סביב המגן";
     public string stepShield = "העבירו את המגן אל המעמד";
-    public string stepAim = "מצאו דרך להביס את הבסיליסק על ידי כיוון המגן בעזרת לחש שלמדנו";
+    public string stepAim = "מצאו דרך להביס את הבסיליסק";
     public string stepBook = "גשו אל ספר הלחשים ליד שער היציאה וקראו בו";
     public string stepExit = "צאו מחדר הסודות דרך השער הפתוח";
 
@@ -178,7 +178,7 @@ public class SnakeRoomQuests : MonoBehaviour
         stepLumos = "האירו את החדר";
         stepFlames = "כבו את הלהבות סביב המגן";
         stepShield = "העבירו את המגן אל המעמד";
-        stepAim = "מצאו דרך להביס את הבסיליסק על ידי כיוון המגן בעזרת לחש שלמדנו";
+        stepAim = "מצאו דרך להביס את הבסיליסק";
         msgGreen = "המגן מוקף בלהבות!";
         msgLevi = "כנראה שצריך להעביר את המגן אל המעמד!";
     }

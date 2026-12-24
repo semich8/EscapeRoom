@@ -1,26 +1,23 @@
 using System.Collections;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 /// <summary>
-/// The Opening scene: menu (story + controls + "התחל משחק" button), then a short cutscene played by the Animator,
-/// then GameFlow.StartGame(). The player's head is never moved: the cutscene animates the WORLD around the player.
-/// PC test: Enter or Space presses Start (press again during the cutscene to skip it); a mouse click on the button also works.
+/// The Opening scene: story + controls + the Start button. Pressing Start hides every menu element completely and hands over to
+/// the intro cinematic (a separate scene, see IntroCutsceneController). Keyboard (Enter / Space) and a mouse click on the button
+/// also work - for development only, nothing on screen mentions them.
 /// </summary>
 public class OpeningSceneController : MonoBehaviour
 {
     public Button startButton;
-    public CanvasGroup[] menuGroups;
-    public Animator cutsceneAnimator;
-    public float cutsceneSeconds = 13f;
-    public Transform audioParent;
+    [Tooltip("Everything that belongs to the menu: title, panels, button. All are hidden when Start is pressed.")]
+    public GameObject[] menuObjects;
     public Canvas[] canvases;
+    public Transform audioParent;
 
-    AudioSource m_Music, m_Click, m_Sting;
-    bool m_Started, m_Finished;
-    float m_StartTime;
+    AudioSource m_Music, m_Click;
+    bool m_Started;
 
     void Start()
     {
@@ -44,14 +41,12 @@ public class OpeningSceneController : MonoBehaviour
 
     void Update()
     {
+        if (m_Started) return;
         var kb = Keyboard.current;
         if (kb != null && (kb.enterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame))
-        {
-            if (!m_Started) OnStartPressed();
-            else if (Time.time - m_StartTime > 1.5f) FinishCutscene();     // skip
-        }
+            OnStartPressed();
         var mouse = Mouse.current;
-        if (!m_Started && mouse != null && mouse.leftButton.wasPressedThisFrame && MouseOverButton(mouse.position.ReadValue()))
+        if (mouse != null && mouse.leftButton.wasPressedThisFrame && MouseOverButton(mouse.position.ReadValue()))
             OnStartPressed();
     }
 
@@ -60,10 +55,7 @@ public class OpeningSceneController : MonoBehaviour
         var cam = Camera.main;
         if (cam == null || startButton == null) return false;
         var rt = (RectTransform)startButton.transform;
-        var corners = new Vector3[4];
-        rt.GetWorldCorners(corners);
-        // A world-space rectangle: intersect the mouse ray with the button's plane.
-        var plane = new Plane(rt.forward * -1f, rt.position);
+        var plane = new Plane(-rt.forward, rt.position);
         var ray = cam.ScreenPointToRay(screen);
         if (!plane.Raycast(ray, out float d)) return false;
         Vector3 p = rt.InverseTransformPoint(ray.GetPoint(d));
@@ -74,50 +66,18 @@ public class OpeningSceneController : MonoBehaviour
     {
         if (m_Started) return;
         m_Started = true;
-        m_StartTime = Time.time;
         if (m_Click != null) m_Click.Play();
-        if (startButton != null) startButton.interactable = false;
-        StartCoroutine(CutsceneRoutine());
+        StartCoroutine(Go());
     }
 
-    IEnumerator CutsceneRoutine()
+    IEnumerator Go()
     {
-        // 1. the menu panels fade away (0.7 s)
-        float t = 0f;
-        while (t < 0.7f)
-        {
-            t += Time.deltaTime;
-            foreach (var g in menuGroups) if (g != null) g.alpha = 1f - Mathf.Clamp01(t / 0.7f);
-            yield return null;
-        }
-        foreach (var g in menuGroups) if (g != null) { g.alpha = 0f; g.gameObject.SetActive(false); }
-
-        // 2. the cutscene (Animator; it calls OnCutsceneEnd at its last frame; the timeout is only a safety net)
-        if (cutsceneAnimator == null || cutsceneAnimator.runtimeAnimatorController == null) { FinishCutscene(); yield break; }
-        cutsceneAnimator.SetTrigger("Play");
-        float wait = 0f;
-        while (!m_Finished && wait < cutsceneSeconds + 3f) { wait += Time.deltaTime; yield return null; }
-        FinishCutscene();
-    }
-
-    /// <summary>Called by the last frame of the cutscene animation (an Animation Event).</summary>
-    public void OnCutsceneEnd() { FinishCutscene(); }
-
-    void FinishCutscene()
-    {
-        if (m_Finished) return;
-        m_Finished = true;
-        StopAllCoroutines();
-        StartCoroutine(GoToGame());
-    }
-
-    IEnumerator GoToGame()
-    {
+        foreach (var o in menuObjects) if (o != null) o.SetActive(false);     // nothing of the menu stays visible
         if (m_Music != null)
         {
             float v = m_Music.volume;
-            for (float t = 0f; t < 1f; t += Time.deltaTime) { m_Music.volume = Mathf.Lerp(v, 0f, t); yield return null; }
+            for (float t = 0f; t < 0.8f; t += Time.deltaTime) { m_Music.volume = Mathf.Lerp(v, 0f, t / 0.8f); yield return null; }
         }
-        GameFlow.StartGame();                          // fades to black, loads the first room, fades in, starts the timer
+        GameFlow.PlayIntro();
     }
 }

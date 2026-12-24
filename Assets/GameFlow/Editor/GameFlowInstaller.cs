@@ -1,54 +1,41 @@
-// GameFlowInstaller.cs - Stage 18 one-time installers (editor only). Menu: Tools > Basilisk > Flow
-//   B) Build Opening scene          C1) Add cutscene to Opening      C2) Build ending scenes      D) Config + Build Settings
+// GameFlowInstaller.cs - one-time installers (editor only). Menu: Tools > Basilisk > Flow
+//   B) Opening menu scene   C1) Intro cutscene scene   C2) Ending scenes (success + fail)   D) Config asset + Build Settings
 // Each command is independent and safe to run again: it asks before replacing a scene it built before, and it never touches
-// SnakeRoom.unity or any Basilisk-room file.
+// SnakeRoom.unity or any Basilisk-room file. Nothing here uses the book of the Basilisk room.
 using System.Collections.Generic;
 using System.IO;
 using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 public static class GameFlowInstaller
 {
     const string OpeningPath = "Assets/Scenes/Opening.unity";
+    const string IntroPath = "Assets/Scenes/Intro_Cutscene.unity";
     const string SuccessPath = "Assets/Scenes/Ending_Success.unity";
     const string FailPath = "Assets/Scenes/Ending_Fail.unity";
 
-    class World
-    {
-        public Transform root, ring, lectern, book, cover, spine, body;
-        public Light bookLight;
-        public Transform burst;
-        public List<Transform> flames = new List<Transform>();
-    }
+    static readonly Color Warm = new Color(1f, 0.78f, 0.4f, 1f);
 
-    // ================================================================ menu
-    [MenuItem("Tools/Basilisk/Flow/B) Build Opening scene")]
+    // ================================================================ menu commands
+    [MenuItem("Tools/Basilisk/Flow/B) Build Opening menu scene")]
     static void BuildOpening()
     {
         if (!Confirm(OpeningPath)) return;
-        var w = BuildWorld("opening");
-        BuildOpeningUi(w);
+        BuildOpeningScene();
         Save(OpeningPath);
-        Debug.Log("[GameFlow B] Opening scene built: " + OpeningPath + ". Next: C1 (cutscene), then D (Build Settings).");
+        Debug.Log("[GameFlow B] Opening scene built: " + OpeningPath);
     }
 
-    [MenuItem("Tools/Basilisk/Flow/C1) Add cutscene to Opening scene")]
-    static void AddCutscene()
+    [MenuItem("Tools/Basilisk/Flow/C1) Build Intro cutscene scene")]
+    static void BuildIntro()
     {
-        if (!File.Exists(OpeningPath)) { EditorUtility.DisplayDialog("Cutscene", "Run B) Build Opening scene first.", "OK"); return; }
-        if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
-        EditorSceneManager.OpenScene(OpeningPath, OpenSceneMode.Single);
-        var rootGo = GameObject.Find("World");
-        if (rootGo == null) { Debug.LogError("[GameFlow C1] The object 'World' was not found in Opening."); return; }
-        var w = Rewire(rootGo.transform);
-        BuildCutscene(w);
-        EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
-        EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene());
-        Debug.Log("[GameFlow C1] The cutscene (about 13 seconds) was added to the Opening scene.");
+        if (!Confirm(IntroPath)) return;
+        BuildIntroScene();
+        Save(IntroPath);
+        Debug.Log("[GameFlow C1] Intro cutscene scene built: " + IntroPath + ". Run D to add it to the Build Settings.");
     }
 
     [MenuItem("Tools/Basilisk/Flow/C2) Build ending scenes (success + fail)")]
@@ -67,32 +54,52 @@ public static class GameFlowInstaller
         GameFlowKit.EnsureFolder(GameFlowKit.Dir + "/Resources/GameFlowAudio");
         string readme = GameFlowKit.Dir + "/Resources/GameFlowAudio/README.txt";
         if (!File.Exists(readme))
-            File.WriteAllText(readme, "Put licensed music here: Music_Opening, Music_Success, Music_Fail (.mp3 / .ogg / .wav). They play in a loop. No file = no music.\n");
+            File.WriteAllText(readme, "Put licensed music here: Music_Opening, Music_Intro, Music_Success, Music_Fail (.mp3 / .ogg / .wav). They play in a loop. No file = no music.\n");
         const string cfgPath = GameFlowKit.Dir + "/Resources/GameFlowConfig.asset";
-        if (AssetDatabase.LoadAssetAtPath<GameFlowConfig>(cfgPath) == null)
-            AssetDatabase.CreateAsset(ScriptableObject.CreateInstance<GameFlowConfig>(), cfgPath);
+        var cfg = AssetDatabase.LoadAssetAtPath<GameFlowConfig>(cfgPath);
+        if (cfg == null) AssetDatabase.CreateAsset(ScriptableObject.CreateInstance<GameFlowConfig>(), cfgPath);
+        else if (string.IsNullOrEmpty(cfg.introScene)) { cfg.introScene = "Intro_Cutscene"; EditorUtility.SetDirty(cfg); }
 
-        var wanted = new[] { OpeningPath, "Assets/Scenes/SnakeRoom.unity", SuccessPath, FailPath };
+        var wanted = new[] { OpeningPath, IntroPath, "Assets/Scenes/SnakeRoom.unity", SuccessPath, FailPath };
         var list = new List<EditorBuildSettingsScene>();
         foreach (var p in wanted)
             if (File.Exists(p)) list.Add(new EditorBuildSettingsScene(p, true));
             else Debug.LogWarning("[GameFlow D] Scene not found yet (run its installer, then D again): " + p);
-        foreach (var s in EditorBuildSettings.scenes)           // keep anything else that was there (e.g. the partner's room later)
-            if (!System.Array.Exists(wanted, x => x == s.path)) list.Add(s);
+        foreach (var s in EditorBuildSettings.scenes)
+            if (!System.Array.Exists(wanted, x => x == s.path)) list.Add(s);       // keep anything else (e.g. the partner's room later)
         EditorBuildSettings.scenes = list.ToArray();
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
-        Debug.Log("[GameFlow D] Build Settings scene list: " + string.Join(", ", list.ConvertAll(s => Path.GetFileNameWithoutExtension(s.path))) + ". Config: " + cfgPath);
+        Debug.Log("[GameFlow D] Build Settings scene list: " + string.Join(", ", list.ConvertAll(s => Path.GetFileNameWithoutExtension(s.path))));
     }
 
-    // ---------------------------------------------------------------- test commands (Play mode)
-    [MenuItem("Tools/Basilisk/Flow/Test/Show SUCCESS ending now")]
+    // ---------------------------------------------------------------- tests
+    [MenuItem("Tools/Basilisk/Flow/Test/Open SUCCESS ending scene (preview, no timer)")]
+    static void PreviewSuccess() { OpenForPreview(SuccessPath); }
+
+    [MenuItem("Tools/Basilisk/Flow/Test/Open FAIL ending scene (preview, no timer)")]
+    static void PreviewFail() { OpenForPreview(FailPath); }
+
+    [MenuItem("Tools/Basilisk/Flow/Test/Open INTRO cutscene scene (preview)")]
+    static void PreviewIntro() { OpenForPreview(IntroPath); }
+
+    [MenuItem("Tools/Basilisk/Flow/Test/Open the Opening scene (then press Play)")]
+    static void OpenOpening() { OpenForPreview(OpeningPath); }
+
+    static void OpenForPreview(string path)
+    {
+        if (!File.Exists(path)) { EditorUtility.DisplayDialog("Flow", path + " does not exist yet. Run its installer first.", "OK"); return; }
+        if (EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) EditorSceneManager.OpenScene(path, OpenSceneMode.Single);
+        Debug.Log("[GameFlow] Scene opened. Press Play to watch it (it works on its own: no rooms and no timer are needed; a sample time is shown).");
+    }
+
+    [MenuItem("Tools/Basilisk/Flow/Test/Show SUCCESS ending now (during Play)")]
     static void TestSuccess() { if (PlayOnly()) GameFlow.Succeed(); }
 
-    [MenuItem("Tools/Basilisk/Flow/Test/Show FAIL ending now")]
+    [MenuItem("Tools/Basilisk/Flow/Test/Show FAIL ending now (during Play)")]
     static void TestFail() { if (PlayOnly()) GameFlow.Fail(); }
 
-    [MenuItem("Tools/Basilisk/Flow/Test/Start the game now (skip the opening)")]
+    [MenuItem("Tools/Basilisk/Flow/Test/Start the game now (skip opening and intro)")]
     static void TestStart() { if (PlayOnly()) GameFlow.StartGame(); }
 
     [MenuItem("Tools/Basilisk/Flow/Test/Simulate: current room solved")]
@@ -109,17 +116,10 @@ public static class GameFlowInstaller
         Debug.Log("[GameFlow] winWhenListedRoomsDone = " + cfg.winWhenListedRoomsDone + (cfg.winWhenListedRoomsDone ? "  (TEST MODE: the Basilisk room alone wins)" : "  (normal)"));
     }
 
-    [MenuItem("Tools/Basilisk/Flow/Test/Open the Opening scene (then press Play)")]
-    static void OpenOpening()
-    {
-        if (!File.Exists(OpeningPath)) { EditorUtility.DisplayDialog("Flow", "Run B) first.", "OK"); return; }
-        if (EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) EditorSceneManager.OpenScene(OpeningPath, OpenSceneMode.Single);
-    }
-
     static bool PlayOnly()
     {
         if (Application.isPlaying) return true;
-        EditorUtility.DisplayDialog("Flow test", "Press Play first (start from the Opening scene or from SnakeRoom), then use this command.", "OK");
+        EditorUtility.DisplayDialog("Flow test", "Press Play first, then use this command.", "OK");
         return false;
     }
 
@@ -137,400 +137,334 @@ public static class GameFlowInstaller
         AssetDatabase.SaveAssets();
     }
 
-    // ================================================================ the world (hall, lectern, candles, lights, rig)
-    static World BuildWorld(string mood)
+    static void NewScene() { EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single); }
+
+    static Light Moon(Transform parent, Color color, float intensity)
     {
-        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-        bool fail = mood == "fail", win = mood == "success";
+        var moon = GameFlowKit.MakeLight("Moonlight", parent, new Vector3(0f, 6f, 0f), LightType.Directional, color, intensity, 10f);
+        moon.transform.localEulerAngles = new Vector3(55f, -25f, 0f);
+        return moon;
+    }
 
-        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-        RenderSettings.ambientLight = fail ? new Color(0.07f, 0.06f, 0.12f) : win ? new Color(0.30f, 0.27f, 0.22f) : new Color(0.13f, 0.14f, 0.22f);
-        RenderSettings.fog = true;
-        RenderSettings.fogMode = FogMode.ExponentialSquared;
-        RenderSettings.fogColor = fail ? new Color(0.04f, 0.03f, 0.08f) : win ? new Color(0.20f, 0.16f, 0.10f) : new Color(0.05f, 0.06f, 0.11f);
-        RenderSettings.fogDensity = 0.022f;
-        RenderSettings.skybox = null;
+    static Transform Group(string name, Transform parent, Vector2 size)
+    {
+        var go = new GameObject(name, typeof(RectTransform));
+        go.transform.SetParent(parent, false);
+        ((RectTransform)go.transform).sizeDelta = size;
+        go.AddComponent<CanvasGroup>();
+        return go.transform;
+    }
 
-        var w = new World();
-        var rootGo = new GameObject("World");
-        w.root = rootGo.transform;
+    // ================================================================ B: the opening menu
+    static void BuildOpeningScene()
+    {
+        NewScene();
+        var M = GameFlowBuild.MakeMats("GF_Open", new Color(0.62f, 0.62f, 0.72f), Warm);
+        GameFlowBuild.Environment(new Color(0.13f, 0.14f, 0.22f), new Color(0.05f, 0.06f, 0.11f), 0.022f);
+        var world = new GameObject("World").transform;
 
-        // ---- hall: 12 m wide, 14 m long (z -7..7), 6.5 m high
-        var wallTint = fail ? new Color(0.45f, 0.42f, 0.55f) : win ? new Color(0.85f, 0.78f, 0.68f) : new Color(0.62f, 0.62f, 0.72f);
-        var stoneSide = GameFlowKit.Lit("GF_StoneSide", GameFlowKit.Tex("stone_a.png"), wallTint, new Vector2(5f, 2f), 0.15f);
-        var stoneEnd = GameFlowKit.Lit("GF_StoneEnd", GameFlowKit.Tex("stone_b.png"), wallTint, new Vector2(4f, 2f), 0.15f);
-        var floorMat = GameFlowKit.Lit("GF_Floor", GameFlowKit.Tex("chess_floor.png"), wallTint, new Vector2(3f, 3.5f), 0.45f);
-        var ceilMat = GameFlowKit.Lit("GF_Ceiling", GameFlowKit.Tex("ceiling_wood.png"), wallTint * 0.8f, new Vector2(4f, 4f), 0.2f);
-        var hall = GameFlowKit.Empty("Hall", w.root, Vector3.zero);
-        GameFlowKit.Box("Floor", hall, new Vector3(0f, -0.1f, 0f), new Vector3(12f, 0.2f, 14f), floorMat);
-        GameFlowKit.Box("Ceiling", hall, new Vector3(0f, 6.6f, 0f), new Vector3(12f, 0.2f, 14f), ceilMat);
-        GameFlowKit.Box("WallLeft", hall, new Vector3(-6.15f, 3.25f, 0f), new Vector3(0.3f, 6.5f, 14.6f), stoneSide);
-        GameFlowKit.Box("WallRight", hall, new Vector3(6.15f, 3.25f, 0f), new Vector3(0.3f, 6.5f, 14.6f), stoneSide);
-        GameFlowKit.Box("WallBack", hall, new Vector3(0f, 3.25f, 7.15f), new Vector3(12f, 6.5f, 0.3f), stoneEnd);
-        GameFlowKit.Box("WallFront", hall, new Vector3(0f, 3.25f, -7.15f), new Vector3(12f, 6.5f, 0.3f), stoneEnd);
-
-        // bookshelves on both side walls, carpet down the middle, marble columns
-        var shelfMat = GameFlowKit.Lit("GF_Bookshelf", GameFlowKit.Tex("bookshelf.png"), wallTint, Vector2.one, 0.2f);
+        // the great hall: carpet, shelves, columns, moonlit windows
+        var tint = new Color(0.62f, 0.62f, 0.72f);
+        var hall = GameFlowBuild.Hall(world, "Hall", Vector3.zero, 12f, 14f, 6.5f, M, false);
+        var shelfMat = GameFlowKit.Lit("GF_Open_Bookshelf", GameFlowKit.Tex("bookshelf.png"), tint, Vector2.one, 0.2f);
         foreach (float z in new[] { -4.2f, 0f, 4.2f })
         {
-            GameFlowKit.Quad("ShelfL", hall, new Vector3(-5.99f, 2.5f, z), new Vector3(0f, -90f, 0f), new Vector2(3.4f, 4.6f), shelfMat);
-            GameFlowKit.Quad("ShelfR", hall, new Vector3(5.99f, 2.5f, z), new Vector3(0f, 90f, 0f), new Vector2(3.4f, 4.6f), shelfMat);
+            GameFlowKit.Quad("ShelfL", hall.root, new Vector3(-5.99f, 2.5f, z), new Vector3(0f, -90f, 0f), new Vector2(3.4f, 4.6f), shelfMat);
+            GameFlowKit.Quad("ShelfR", hall.root, new Vector3(5.99f, 2.5f, z), new Vector3(0f, 90f, 0f), new Vector2(3.4f, 4.6f), shelfMat);
         }
-        var carpetMat = GameFlowKit.Lit("GF_Carpet", GameFlowKit.Tex("carpet.png"), fail ? new Color(0.35f, 0.3f, 0.4f) : Color.white, new Vector2(1f, 3f), 0.1f);
-        GameFlowKit.Quad("Carpet", hall, new Vector3(0f, 0.012f, -1.5f), new Vector3(90f, 0f, 0f), new Vector2(2.6f, 11f), carpetMat);
-        var marble = GameFlowKit.Lit("GF_Marble", GameFlowKit.Tex("marble_white.png"), wallTint, new Vector2(1f, 2f), 0.6f);
+        GameFlowKit.Quad("Carpet", hall.root, new Vector3(0f, 0.012f, -1f), new Vector3(90f, 0f, 0f), new Vector2(2.6f, 12f),
+            GameFlowKit.Lit("GF_Open_Carpet", GameFlowKit.Tex("carpet.png"), Color.white, new Vector2(1f, 3f), 0.1f));
         foreach (float z in new[] { -4.6f, 0f, 4.6f })
             foreach (float x in new[] { -4.4f, 4.4f })
             {
                 var col = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
                 col.name = "Column";
-                col.transform.SetParent(hall, false);
+                col.transform.SetParent(hall.root, false);
                 col.transform.localPosition = new Vector3(x, 3.3f, z);
                 col.transform.localScale = new Vector3(0.7f, 3.3f, 0.7f);
-                col.GetComponent<MeshRenderer>().sharedMaterial = marble;
+                col.GetComponent<MeshRenderer>().sharedMaterial = M.marble;
             }
-
-        // tall moonlit windows on the back wall + soft light shafts
-        var windowMat = GameFlowKit.Unlit("GF_Window", GameFlowKit.Tex("window.png"), fail ? new Color(0.35f, 0.3f, 0.6f) : win ? new Color(1f, 0.9f, 0.65f) : new Color(0.55f, 0.65f, 1f));
-        var shaftMat = GameFlowKit.Glow("GF_Shaft", GameFlowKit.Tex("shaft.png"), fail ? new Color(0.25f, 0.2f, 0.5f, 0.35f) : win ? new Color(1f, 0.85f, 0.5f, 0.45f) : new Color(0.45f, 0.55f, 1f, 0.35f), false);
+        var windowMat = GameFlowKit.Unlit("GF_Open_Window", GameFlowKit.Tex("window.png"), new Color(0.55f, 0.65f, 1f));
+        var shaftMat = GameFlowKit.Glow("GF_Open_Shaft", GameFlowKit.Tex("shaft.png"), new Color(0.45f, 0.55f, 1f, 0.35f), false);
         foreach (float x in new[] { -3.6f, 0f, 3.6f })
         {
-            GameFlowKit.Quad("Window", hall, new Vector3(x, 3.4f, 6.98f), Vector3.zero, new Vector2(1.9f, 4.4f), windowMat);
-            GameFlowKit.Quad("Shaft", hall, new Vector3(x, 2.9f, 5.2f), new Vector3(-8f, 0f, 0f), new Vector2(2.2f, 5.2f), shaftMat);
+            GameFlowKit.Quad("Window", hall.root, new Vector3(x, 3.4f, 6.98f), Vector3.zero, new Vector2(1.9f, 4.4f), windowMat);
+            GameFlowKit.Quad("Shaft", hall.root, new Vector3(x, 2.9f, 5.2f), new Vector3(-8f, 0f, 0f), new Vector2(2.2f, 5.2f), shaftMat);
         }
 
-        // ---- lectern with the ancient book (the Basilisk room's own prefab, stripped of its puzzle scripts)
-        var prefab = GameFlowKit.Load<GameObject>(GameFlowKit.BookPrefab);
-        if (prefab != null)
-        {
-            var inst = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
-            PrefabUtility.UnpackPrefabInstance(inst, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
-            inst.name = "Lectern";
-            inst.transform.SetParent(w.root, false);
-            inst.transform.localPosition = Vector3.zero;
-            foreach (var mb in inst.GetComponentsInChildren<MonoBehaviour>(true)) Object.DestroyImmediate(mb);
-            foreach (var n in new[] { "Vines", "Writing", "Sparks" })
-            {
-                var t = FindDeep(inst.transform, n);
-                if (t != null) Object.DestroyImmediate(t.gameObject);
-            }
-            foreach (var c in inst.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
-            w.lectern = inst.transform;
-            w.book = inst.transform.Find("Book");
-            w.body = FindDeep(inst.transform, "Body");
-            w.cover = FindDeep(inst.transform, "FrontCover");
-            w.spine = FindDeep(inst.transform, "Spine");
-            GameFlowKit.Box("LecternBlock", w.root, new Vector3(0f, 0.5f, 0f), new Vector3(0.9f, 1f, 0.9f), floorMat).GetComponent<MeshRenderer>().enabled = false;   // invisible collider
-        }
-        SetBookPose(w, win ? 0f : fail ? 1f : 0f);
-
-        // ---- candles (18 floating), each with a flame; a gentle bob and flicker
-        w.ring = GameFlowKit.Empty("CandleRing", w.root, Vector3.zero);
-        var wax = GameFlowKit.Lit("GF_Wax", GameFlowKit.Tex("marble_white.png"), new Color(0.95f, 0.88f, 0.72f), Vector2.one, 0.35f, new Color(0.25f, 0.18f, 0.08f));
-        var flameMat = GameFlowKit.Glow("GF_Flame", GameFlowKit.Tex("flame.png"), fail ? new Color(0.55f, 0.45f, 1f, 1f) : new Color(1f, 0.78f, 0.4f, 1f), false);
-        for (int i = 0; i < 18; i++)
-        {
-            float ang = (i * 20f + (i % 3) * 5f) * Mathf.Deg2Rad;
-            float r = 2.3f + (i % 3) * 0.6f;
-            float y = 2.0f + ((i * 7) % 9) * 0.16f;
-            var c = GameFlowKit.Empty("Candle" + i, w.ring, new Vector3(Mathf.Sin(ang) * r, y, Mathf.Cos(ang) * r));
-            var body = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            Object.DestroyImmediate(body.GetComponent<Collider>());
-            body.name = "Wax";
-            body.transform.SetParent(c, false);
-            body.transform.localScale = new Vector3(0.07f, 0.11f, 0.07f);
-            body.GetComponent<MeshRenderer>().sharedMaterial = wax;
-            body.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            var flame = GameFlowKit.Empty("Flame", c, new Vector3(0f, 0.2f, 0f));
-            GameFlowKit.Quad("F1", flame, Vector3.zero, Vector3.zero, new Vector2(0.10f, 0.18f), flameMat);
-            GameFlowKit.Quad("F2", flame, Vector3.zero, new Vector3(0f, 90f, 0f), new Vector2(0.10f, 0.18f), flameMat);
-            w.flames.Add(flame);
-            var m = c.gameObject.AddComponent<MagicMotion>();
-            m.bob = new Vector3(0f, 0.05f, 0f);
-            m.bobSpeed = 0.35f + 0.08f * (i % 4);
-            m.phase = i * 0.37f;
-            m.flame = flame;
-        }
-
-        // ---- lights (few, no shadows: comfortable for Quest 2)
-        var moon = GameFlowKit.MakeLight("Moonlight", w.root, new Vector3(0f, 6f, 0f), LightType.Directional,
-            fail ? new Color(0.45f, 0.45f, 0.85f) : win ? new Color(1f, 0.9f, 0.7f) : new Color(0.55f, 0.65f, 1f), fail ? 0.25f : win ? 0.9f : 0.5f, 10f);
-        moon.transform.localEulerAngles = new Vector3(55f, -25f, 0f);
-        w.bookLight = GameFlowKit.MakeLight("BookLight", w.root, new Vector3(0f, 1.7f, 0f), LightType.Point,
-            fail ? new Color(0.55f, 0.35f, 0.95f) : new Color(1f, 0.74f, 0.42f), fail ? 1.2f : win ? 2f : 2.4f, 7f);
-        var bm = w.bookLight.gameObject.AddComponent<MagicMotion>();
-        bm.bob = Vector3.zero; bm.flickerLight = w.bookLight; bm.flickerAmount = 0.08f; bm.bobSpeed = 0.2f;
-        GameFlowKit.MakeLight("HallFill", w.root, new Vector3(0f, 3.4f, -1f), LightType.Point,
-            fail ? new Color(0.4f, 0.35f, 0.7f) : new Color(1f, 0.82f, 0.55f), fail ? 0.5f : 1.0f, 9f);
-
-        // ---- magic particles (few, soft)
-        var moteMat = GameFlowKit.Glow("GF_Mote", GameFlowKit.Tex("glow.png"), Color.white, true);
-        Color moteColor = fail ? new Color(0.65f, 0.5f, 1f, 0.45f) : new Color(1f, 0.85f, 0.5f, 0.55f);
-        GameFlowKit.Particles("DustMotes", w.root, new Vector3(0f, 3f, 0f), moteMat, 10f, 9f, 0.08f, 0.06f, moteColor, new Vector3(10f, 5f, 12f));
-        GameFlowKit.Particles("BookSparks", w.root, new Vector3(0f, 1.15f, 0f), moteMat, fail ? 3f : 12f, 3.5f, 0.35f, 0.045f, moteColor, Vector3.zero, -0.02f, true, 0, 25f)
+        // focal point: a slowly turning golden sigil on the floor, floating candles, sparks
+        var spin = GameFlowKit.Empty("SigilSpin", world, new Vector3(0f, 0.03f, 0f));
+        var sm = spin.gameObject.AddComponent<MagicMotion>();
+        sm.bob = Vector3.zero; sm.spinDegreesPerSecond = 6f;
+        GameFlowKit.Quad("Sigil", spin, Vector3.zero, new Vector3(90f, 0f, 0f), new Vector2(3.6f, 3.6f), M.runeGold);
+        GameFlowBuild.Candles(world, Vector3.zero, 18, 2.3f, M);
+        Moon(world, new Color(0.55f, 0.65f, 1f), 0.5f);
+        var center = GameFlowKit.MakeLight("CenterLight", world, new Vector3(0f, 1.7f, 0f), LightType.Point, new Color(1f, 0.74f, 0.42f), 2.2f, 7f);
+        var cm = center.gameObject.AddComponent<MagicMotion>();
+        cm.bob = Vector3.zero; cm.flickerLight = center; cm.flickerAmount = 0.08f;
+        GameFlowKit.MakeLight("HallFill", world, new Vector3(0f, 3.4f, -1f), LightType.Point, new Color(1f, 0.82f, 0.55f), 1.0f, 9f);
+        var moteColor = new Color(1f, 0.85f, 0.5f, 0.55f);
+        GameFlowKit.Particles("DustMotes", world, new Vector3(0f, 3f, 0f), M.mote, 10f, 9f, 0.08f, 0.06f, moteColor, new Vector3(10f, 5f, 12f));
+        GameFlowKit.Particles("SigilSparks", world, new Vector3(0f, 0.1f, 0f), M.mote, 12f, 3.5f, 0.35f, 0.045f, moteColor, Vector3.zero, -0.02f, true, 0, 25f)
             .transform.localEulerAngles = new Vector3(-90f, 0f, 0f);
-        var burst = GameFlowKit.Particles("MagicBurst", w.root, new Vector3(0f, 1.4f, 0f), moteMat, 0f, 2.8f, 2.4f, 0.07f,
-            win ? new Color(1f, 0.9f, 0.6f, 0.9f) : new Color(1f, 0.85f, 0.5f, 0.9f), Vector3.zero, -0.03f, false, 90, 80f);
-        burst.transform.localEulerAngles = new Vector3(-90f, 0f, 0f);
-        burst.gameObject.SetActive(false);
-        w.burst = burst.transform;
-        if (fail)
-        {
-            var haze = GameFlowKit.Particles("DarkHaze", w.root, new Vector3(0f, 1.2f, 0f), GameFlowKit.Glow("GF_Haze", GameFlowKit.Tex("glow.png"), Color.white, true),
-                3f, 9f, 0.12f, 1.4f, new Color(0.35f, 0.2f, 0.6f, 0.16f), new Vector3(9f, 1.5f, 11f));
-            haze.name = "DarkHaze";
-        }
 
-        // ---- the player and the UI plumbing
-        var rig = GameFlowKit.Load<GameObject>(GameFlowKit.RigPrefab);
-        if (rig != null)
-        {
-            var r = (GameObject)PrefabUtility.InstantiatePrefab(rig);
-            r.transform.position = new Vector3(0f, 0f, -4.6f);
-            r.transform.rotation = Quaternion.identity;
-        }
-        new GameObject("XR Interaction Manager", typeof(UnityEngine.XR.Interaction.Toolkit.XRInteractionManager));
-        new GameObject("EventSystem", typeof(EventSystem), typeof(UnityEngine.XR.Interaction.Toolkit.UI.XRUIInputModule));
-        return w;
-    }
+        GameFlowBuild.PlayerAndPlumbing(new Vector3(0f, 0f, -4.6f));
 
-    static Transform FindDeep(Transform t, string name)
-    {
-        if (t.name == name) return t;
-        foreach (Transform c in t)
-        {
-            var f = FindDeep(c, name);
-            if (f != null) return f;
-        }
-        return null;
-    }
-
-    /// <summary>Rebuilds the references after reopening a saved scene.</summary>
-    static World Rewire(Transform root)
-    {
-        var w = new World { root = root };
-        w.lectern = FindDeep(root, "Lectern");
-        w.book = w.lectern != null ? w.lectern.Find("Book") : null;
-        w.body = FindDeep(root, "Body"); w.cover = FindDeep(root, "FrontCover"); w.spine = FindDeep(root, "Spine");
-        w.ring = FindDeep(root, "CandleRing");
-        var bl = FindDeep(root, "BookLight");
-        w.bookLight = bl != null ? bl.GetComponent<Light>() : null;
-        w.burst = FindDeep(root, "MagicBurst");
-        if (w.ring != null) foreach (Transform c in w.ring) { var f = c.Find("Flame"); if (f != null) w.flames.Add(f); }
-        return w;
-    }
-
-    /// <summary>The same maths the Basilisk room's own SpellBook uses (0 = closed, 1 = open).</summary>
-    static void BookPose(float open, out float coverZ, out float spineZ, out Vector3 spinePos, out float bodyX)
-    {
-        coverZ = 180f * (1f - open);
-        spineZ = coverZ * 0.5f;
-        const float hinge = 0.03f;
-        spinePos = new Vector3(0f, hinge, 0f) + Quaternion.Euler(0f, 0f, spineZ) * Vector3.down * Mathf.Lerp(0.002f, hinge + 0.001f, open);
-        bodyX = 0.3f * 0.5f * (1f - open);
-    }
-
-    static void SetBookPose(World w, float open)
-    {
-        if (w.cover == null || w.spine == null || w.body == null) return;
-        BookPose(open, out float cz, out float sz, out Vector3 sp, out float bx);
-        w.cover.localRotation = Quaternion.Euler(0f, 0f, cz);
-        w.spine.localRotation = Quaternion.Euler(0f, 0f, sz);
-        w.spine.localPosition = sp;
-        w.body.localPosition = new Vector3(bx, w.body.localPosition.y, w.body.localPosition.z);
-    }
-
-    /// <summary>Curves that open (open0 -> open1) the book between t0 and t1.</summary>
-    static void BookCurves(AnimationClip clip, World w, float t0, float t1, float open0, float open1)
-    {
-        if (w.cover == null) return;
-        const int n = 14;
-        var times = new float[n + 1]; var cz = new float[2 * (n + 1)]; var sz = new float[2 * (n + 1)];
-        var spx = new float[2 * (n + 1)]; var spy = new float[2 * (n + 1)]; var bx = new float[2 * (n + 1)];
-        for (int i = 0; i <= n; i++)
-        {
-            float k = Mathf.SmoothStep(0f, 1f, i / (float)n);
-            BookPose(Mathf.Lerp(open0, open1, k), out float c, out float s, out Vector3 p, out float b);
-            float t = Mathf.Lerp(t0, t1, i / (float)n);
-            cz[2 * i] = sz[2 * i] = spx[2 * i] = spy[2 * i] = bx[2 * i] = t;
-            cz[2 * i + 1] = c; sz[2 * i + 1] = s; spx[2 * i + 1] = p.x; spy[2 * i + 1] = p.y; bx[2 * i + 1] = b;
-        }
-        GameFlowKit.Curve(clip, w.root, w.cover, typeof(Transform), "localEulerAnglesRaw.z", cz);
-        GameFlowKit.Curve(clip, w.root, w.spine, typeof(Transform), "localEulerAnglesRaw.z", sz);
-        GameFlowKit.Curve(clip, w.root, w.spine, typeof(Transform), "m_LocalPosition.x", spx);
-        GameFlowKit.Curve(clip, w.root, w.spine, typeof(Transform), "m_LocalPosition.y", spy);
-        GameFlowKit.Curve(clip, w.root, w.body, typeof(Transform), "m_LocalPosition.x", bx);
-    }
-
-    // ================================================================ B: the opening UI
-    static void BuildOpeningUi(World w)
-    {
-        var ui = GameFlowKit.Empty("UI", w.root, Vector3.zero);
-
-        // title floating above the book
+        // ---- UI (kept well inside the field of view: panels about 2 m away, 25 degrees to each side)
+        var ui = GameFlowKit.Empty("UI", world, Vector3.zero);
         var titleGo = new GameObject("Title");
         titleGo.transform.SetParent(ui, false);
-        titleGo.transform.localPosition = new Vector3(0f, 3.1f, 0.5f);
+        titleGo.transform.localPosition = new Vector3(0f, 3.0f, 0.5f);
         var title = titleGo.AddComponent<TextMeshPro>();
         var font = GameFlowKit.Load<TMP_FontAsset>(GameFlowKit.FontBold);
         if (font != null) title.font = font;
         title.isRightToLeftText = true;
-        title.text = "סודות הוגוורטס";
+        title.text = "הוגוורטס: האגף האסור";
         title.fontSize = 7f;
         title.alignment = TextAlignmentOptions.Center;
         title.color = GameFlowKit.Gold;
-        title.rectTransform.sizeDelta = new Vector2(9f, 1.6f);
+        title.rectTransform.sizeDelta = new Vector2(11f, 1.6f);
         title.textWrappingMode = TextWrappingModes.NoWrap;
 
-        // story panel (left), controls panel (right), Start button (centre, low)
-        var story = GameFlowKit.WorldCanvas("StoryCanvas", ui, new Vector3(-1.5f, 1.55f, -2.4f), new Vector3(0f, -18f, 0f), new Vector2(900f, 640f), 1.35f);
+        var story = GameFlowKit.WorldCanvas("StoryCanvas", ui, new Vector3(-0.95f, 1.6f, -2.6f), new Vector3(0f, -25f, 0f), new Vector2(900f, 640f), 0.95f);
         GameFlowKit.FramedPanel("Panel", story.transform, new Vector2(900f, 640f), Vector2.zero);
         GameFlowKit.Text("Heading", story.transform, "המשימה", 62f, GameFlowKit.Gold, new Vector2(800f, 100f), new Vector2(0f, 230f), true);
         GameFlowKit.Text("Body", story.transform,
-            "נקלעתם לאגף מסתורי בטירת הוגוורטס.\nהקסם חוסם את כל הדרכים.\n\nפתרו את האתגרים הקסומים וברחו,\nלפני שהזמן אוזל!",
-            46f, new Color(0.95f, 0.92f, 0.85f), new Vector2(800f, 420f), new Vector2(0f, -40f));
+            "במהלך שיטוט לילי בהוגוורטס גיליתם מעבר סודי שלא הכרתם. ברגע שנכנסתם, המעבר ננעל מאחוריכם.\n\nלרשותכם שרביט ועשר דקות למצוא דרך חזרה.",
+            44f, new Color(0.96f, 0.93f, 0.86f), new Vector2(810f, 440f), new Vector2(0f, -40f));
 
-        var ctrl = GameFlowKit.WorldCanvas("ControlsCanvas", ui, new Vector3(1.5f, 1.55f, -2.4f), new Vector3(0f, 18f, 0f), new Vector2(900f, 640f), 1.35f);
+        var ctrl = GameFlowKit.WorldCanvas("ControlsCanvas", ui, new Vector3(0.95f, 1.6f, -2.6f), new Vector3(0f, 25f, 0f), new Vector2(900f, 640f), 0.95f);
         GameFlowKit.FramedPanel("Panel", ctrl.transform, new Vector2(900f, 640f), Vector2.zero);
-        GameFlowKit.Text("Heading", ctrl.transform, "בקרים", 62f, GameFlowKit.Gold, new Vector2(800f, 100f), new Vector2(0f, 245f), true);
+        GameFlowKit.Text("Heading", ctrl.transform, "בקרים", 62f, GameFlowKit.Gold, new Vector2(800f, 100f), new Vector2(0f, 240f), true);
         GameFlowKit.Text("Rows", ctrl.transform,
-            "תנועה – הסטיק השמאלי\nסיבוב – הסטיק הימני\nאחיזה בחפצים – כפתור האחיזה בצד הבקר\n" +
-            "לחשים – B פותח את הגלגל, הסטיק הימני בוחר, ההדק הימני מפעיל\nטלפורטציה (כשהיא זמינה) – דחיפת הסטיק קדימה",
-            38f, new Color(0.95f, 0.92f, 0.85f), new Vector2(820f, 440f), new Vector2(0f, -30f), false, TextAlignmentOptions.Right);
+            "תנועה – הסטיק השמאלי\nסיבוב – הסטיק הימני\nאחיזה – כפתור האחיזה בצד הבקר\n" +
+            "לחשים – B פותח את הגלגל, הסטיק הימני בוחר, ההדק מפעיל\nטלפורטציה, כשהיא זמינה – דחיפת הסטיק קדימה",
+            38f, new Color(0.96f, 0.93f, 0.86f), new Vector2(820f, 440f), new Vector2(0f, -30f), false, TextAlignmentOptions.Right);
 
-        var start = GameFlowKit.WorldCanvas("StartCanvas", ui, new Vector3(0f, 1.0f, -2.2f), new Vector3(15f, 0f, 0f), new Vector2(700f, 260f), 1.1f);
-        var btn = GameFlowKit.MakeButton("StartButton", start.transform, "התחל משחק", new Vector2(560f, 150f), new Vector2(0f, 25f), 80f);
-        var box = btn.gameObject.AddComponent<BoxCollider>();              // lets a mouse ray / the VR ray find it too
+        var start = GameFlowKit.WorldCanvas("StartCanvas", ui, new Vector3(0f, 1.3f, -2.5f), new Vector3(10f, 0f, 0f), new Vector2(700f, 220f), 0.8f);
+        var btn = GameFlowKit.MakeButton("StartButton", start.transform, "התחל משחק", new Vector2(560f, 150f), Vector2.zero, 84f);
+        var box = btn.gameObject.AddComponent<BoxCollider>();
         box.size = new Vector3(560f, 150f, 20f);
-        GameFlowKit.Text("PcHint", start.transform, "מחשב: Enter או Space", 30f, new Color(0.8f, 0.78f, 0.7f, 0.8f), new Vector2(600f, 50f), new Vector2(0f, -100f));
 
-        var ctl = w.root.gameObject.AddComponent<OpeningSceneController>();
+        var ctl = world.gameObject.AddComponent<OpeningSceneController>();
         ctl.startButton = btn;
-        ctl.menuGroups = new[] { story.GetComponent<CanvasGroup>(), ctrl.GetComponent<CanvasGroup>(), start.GetComponent<CanvasGroup>() };
         ctl.canvases = new[] { story, ctrl, start };
-        ctl.audioParent = w.root;
+        ctl.menuObjects = new[] { titleGo, story.gameObject, ctrl.gameObject, start.gameObject };
+        ctl.audioParent = world;
     }
 
-    // ================================================================ C1: the cutscene
-    static void BuildCutscene(World w)
+    // ================================================================ C1: the intro cutscene scene
+    static void BuildIntroScene()
     {
-        // remove a previous cutscene
-        foreach (var n in new[] { "Cutscene" }) { var old = FindDeep(w.root, n); if (old != null) Object.DestroyImmediate(old.gameObject); }
-        var cut = GameFlowKit.Empty("Cutscene", w.root, Vector3.zero);
+        NewScene();
+        var M = GameFlowBuild.MakeMats("GF_Intro", new Color(0.55f, 0.55f, 0.68f), Warm);
+        GameFlowBuild.Environment(new Color(0.08f, 0.09f, 0.16f), new Color(0.04f, 0.05f, 0.1f), 0.03f);
+        var world = new GameObject("World").transform;
 
-        var runeTex = GameFlowKit.Load<Texture2D>("Assets/SnakeRoom/Generated/Stage6b/Stage6b_IceRune.png");
-        var runeMat = GameFlowKit.Glow("GF_Rune", runeTex != null ? runeTex : GameFlowKit.Tex("glow.png"), new Color(1f, 0.8f, 0.4f, 0.9f), false);
-        var rune = GameFlowKit.Quad("RuneCircle", cut, new Vector3(0f, 0.03f, 0f), new Vector3(90f, 0f, 0f), new Vector2(5f, 5f), runeMat);
-        rune.transform.localScale = new Vector3(0.001f, 0.001f, 1f);
-        var flash = GameFlowKit.MakeLight("FlashLight", cut, new Vector3(0f, 1.5f, -0.5f), LightType.Point, new Color(1f, 0.95f, 0.8f), 0f, 14f);
+        // --- the antechamber where the player stands: dark, a few candles, a big framed window on the far wall
+        var ante = GameFlowBuild.Hall(world, "Antechamber", Vector3.zero, 7f, 8f, 5f, M, false);
+        GameFlowBuild.Candles(world, new Vector3(0f, 0f, 0f), 8, 2.0f, M, 2.2f);
+        Moon(world, new Color(0.35f, 0.4f, 0.8f), 0.25f);
+        var pulse = GameFlowKit.MakeLight("ScreenGlow", world, new Vector3(0f, 2.4f, 2.6f), LightType.Point, new Color(0.7f, 0.6f, 1f), 1.2f, 7f);
+        var pm = pulse.gameObject.AddComponent<MagicMotion>();
+        pm.bob = Vector3.zero; pm.flickerLight = pulse; pm.flickerAmount = 0.25f; pm.bobSpeed = 0.3f;
+        GameFlowKit.MakeLight("Fill", world, new Vector3(0f, 3.5f, -2f), LightType.Point, new Color(1f, 0.8f, 0.55f), 0.7f, 8f);
+        GameFlowKit.Particles("Dust", world, new Vector3(0f, 2.5f, 0f), M.mote, 6f, 9f, 0.06f, 0.05f, new Color(1f, 0.85f, 0.5f, 0.45f), new Vector3(6f, 4f, 7f));
 
-        var cap = GameFlowKit.WorldCanvas("CaptionCanvas", cut, new Vector3(0f, 2.1f, -2.7f), Vector3.zero, new Vector2(1400f, 200f), 1.6f);
-        string[] lines = { "ספר עתיק נפתח מעצמו...", "הקסם סוגר את הדרכים", "מצאו את הדרך החוצה, לפני שהזמן אוזל!" };
-        var groups = new CanvasGroup[3];
-        for (int i = 0; i < 3; i++)
+        // the cinematic camera's picture on a gold-framed window
+        GameFlowKit.EnsureFolder(GameFlowKit.Dir + "/Materials");
+        const string rtPath = GameFlowKit.Dir + "/Materials/IntroCameraRT.renderTexture";
+        AssetDatabase.DeleteAsset(rtPath);
+        var rt = new RenderTexture(1280, 720, 16) { name = "IntroCameraRT" };
+        AssetDatabase.CreateAsset(rt, rtPath);
+        var screenMat = GameFlowKit.Unlit("GF_Intro_Screen", rt, Color.white);
+        var gold = GameFlowKit.Lit("GF_Intro_Gold", GameFlowKit.Tex("marble_black.png"), new Color(1f, 0.82f, 0.4f), Vector2.one, 0.7f, new Color(0.25f, 0.18f, 0.05f));
+        const float sw = 3.6f, sh = 2.025f, sy = 2.45f, sz = 3.85f;
+        GameFlowKit.Quad("Screen", world, new Vector3(0f, sy, sz), Vector3.zero, new Vector2(sw, sh), screenMat);
+        GameFlowKit.Box("FrameTop", world, new Vector3(0f, sy + sh / 2f + 0.08f, sz + 0.02f), new Vector3(sw + 0.4f, 0.16f, 0.15f), gold, false);
+        GameFlowKit.Box("FrameBottom", world, new Vector3(0f, sy - sh / 2f - 0.08f, sz + 0.02f), new Vector3(sw + 0.4f, 0.16f, 0.15f), gold, false);
+        GameFlowKit.Box("FrameLeft", world, new Vector3(-sw / 2f - 0.12f, sy, sz + 0.02f), new Vector3(0.16f, sh, 0.15f), gold, false);
+        GameFlowKit.Box("FrameRight", world, new Vector3(sw / 2f + 0.12f, sy, sz + 0.02f), new Vector3(0.16f, sh, 0.15f), gold, false);
+
+        // --- the corridor with the gate (far away from the antechamber, filmed by the cinematic camera)
+        var cine = GameFlowKit.Empty("Cinematic", world, Vector3.zero);
+        var cor = GameFlowBuild.Hall(cine, "Corridor", new Vector3(60f, 0f, 7f), 5f, 14f, 4.8f, M, true, 2.4f);
+        GameFlowBuild.Torches(cor, 5f, 14f, M, 3.4f, 6.8f, 1.6f, new Color(1f, 0.7f, 0.35f));
+        var beyond = GameFlowBuild.Beyond(cine, new Vector3(60f, 0f, 14f), 8f, 12f, M, true);
+        var beyondLight = GameFlowKit.MakeLight("BeyondLight", cine, new Vector3(60f, 2.5f, 15.5f), LightType.Point, new Color(1f, 0.85f, 0.6f), 0f, 12f);
+        var sun = GameFlowKit.Quad("BeyondGlow", cine, new Vector3(60f, 2.2f, 15f), Vector3.zero, new Vector2(7f, 6f),
+            GameFlowKit.Glow("GF_Intro_Glow", GameFlowKit.Tex("glow.png"), new Color(1f, 0.9f, 0.7f, 0.9f), false));
+        sun.SetActive(false);
+
+        var camGo = new GameObject("CinemaCam");
+        camGo.transform.SetParent(cine, false);
+        camGo.transform.position = new Vector3(60f, 1.6f, 0.6f);
+        var cam = camGo.AddComponent<Camera>();
+        cam.targetTexture = rt;
+        cam.fieldOfView = 62f;
+        cam.clearFlags = CameraClearFlags.SolidColor;
+        cam.backgroundColor = Color.black;
+        cam.nearClipPlane = 0.05f;
+        cam.farClipPlane = 80f;
+        cam.depth = -10f;
+
+        GameFlowBuild.PlayerAndPlumbing(new Vector3(0f, 0f, -2.2f));
+
+        // --- subtitles: big, short, over the lower part of the window (nothing else is there)
+        var capCanvas = GameFlowKit.WorldCanvas("SubtitleCanvas", world, new Vector3(0f, sy - 0.62f, sz - 0.06f), Vector3.zero, new Vector2(1400f, 200f), 3.2f);
+        capCanvas.GetComponent<UnityEngine.UI.GraphicRaycaster>().enabled = false;
+        capCanvas.GetComponent<UnityEngine.XR.Interaction.Toolkit.UI.TrackedDeviceGraphicRaycaster>().enabled = false;
+        string[] lines = { "מעבר סודי נחשף...", "...והוא ננעל מאחוריכם" };
+        var groups = new Transform[2];
+        for (int i = 0; i < 2; i++)
         {
-            var g = Group("Caption" + (i + 1), cap.transform);
-            ((RectTransform)g).sizeDelta = new Vector2(1400f, 200f);
-            groups[i] = g.GetComponent<CanvasGroup>();
-            groups[i].alpha = 0f;
-            GameFlowKit.Text("Text", g, lines[i], 70f, new Color(1f, 0.93f, 0.75f), new Vector2(1400f, 200f), Vector2.zero, true);
+            groups[i] = Group("Subtitle" + (i + 1), capCanvas.transform, new Vector2(1400f, 200f));
+            groups[i].GetComponent<CanvasGroup>().alpha = 0f;
+            GameFlowKit.Panel("Band", groups[i], new Vector2(1100f, 150f), Vector2.zero, new Color(0f, 0f, 0f, 0.55f));
+            GameFlowKit.Text("Text", groups[i], lines[i], 96f, Color.white, new Vector2(1100f, 150f), Vector2.zero, true);
         }
-        cap.GetComponent<GraphicRaycaster>().enabled = false;
-        cap.GetComponent<UnityEngine.XR.Interaction.Toolkit.UI.TrackedDeviceGraphicRaycaster>().enabled = false;
 
-        const float Len = 13f;
-        var clip = GameFlowKit.NewClip("Opening_Cutscene");
-        BookCurves(clip, w, 0.8f, 4.2f, 0f, 1f);
-        if (w.book != null) GameFlowKit.Curve(clip, w.root, w.book, typeof(Transform), "m_LocalPosition.y", 0f, 1.02f, 0.8f, 1.02f, 3.4f, 1.36f);
-        if (w.bookLight != null) GameFlowKit.Curve(clip, w.root, w.bookLight.transform, typeof(Light), "m_Intensity", 0f, 2.4f, 2f, 2.4f, 6f, 4.5f, 9f, 3.2f);
-        GameFlowKit.Curve(clip, w.root, w.ring, typeof(Transform), "localEulerAnglesRaw.y", 0f, 0f, Len, 70f);
-        GameFlowKit.Curve(clip, w.root, w.ring, typeof(Transform), "m_LocalPosition.y", 0f, 0f, 3f, 0f, 9f, 0.5f, Len, 0.5f);
-        GameFlowKit.Curve(clip, w.root, rune.transform, typeof(Transform), "m_LocalScale.x", 0f, 0.001f, 4f, 0.001f, 8f, 1f);
-        GameFlowKit.Curve(clip, w.root, rune.transform, typeof(Transform), "m_LocalScale.y", 0f, 0.001f, 4f, 0.001f, 8f, 1f);
-        GameFlowKit.Curve(clip, w.root, rune.transform, typeof(Transform), "localEulerAnglesRaw.y", 4f, 0f, Len, 90f);
-        GameFlowKit.Curve(clip, w.root, flash.transform, typeof(Light), "m_Intensity", 0f, 0f, 9.8f, 0f, 11.2f, 10f, 12.7f, 0f);
-        if (w.burst != null) GameFlowKit.Switch(clip, w.root, w.burst, 10.3f);
-        GameFlowKit.Curve(clip, w.root, groups[0].transform, typeof(CanvasGroup), "m_Alpha", 0f, 0f, 1.2f, 0f, 2f, 1f, 4.2f, 1f, 5f, 0f);
-        GameFlowKit.Curve(clip, w.root, groups[1].transform, typeof(CanvasGroup), "m_Alpha", 0f, 0f, 4.8f, 0f, 5.6f, 1f, 8f, 1f, 8.8f, 0f);
-        GameFlowKit.Curve(clip, w.root, groups[2].transform, typeof(CanvasGroup), "m_Alpha", 0f, 0f, 8.6f, 0f, 9.4f, 1f, 11.8f, 1f, 12.6f, 0f);
+        // --- the animation (11 s): camera flight, gate opens, camera passes through, gate closes and locks
+        const float Len = 11f;
+        float op = cor.opening;
+        var clip = GameFlowKit.NewClip("Intro_Cutscene");
+        var T = typeof(Transform);
+        GameFlowKit.Curve(clip, world, camGo.transform, T, "m_LocalPosition.x", 0f, 60f, Len, 60f);
+        GameFlowKit.Curve(clip, world, camGo.transform, T, "m_LocalPosition.y", 0f, 1.6f, 4f, 1.7f, 8f, 1.6f, Len, 1.6f);
+        GameFlowKit.Curve(clip, world, camGo.transform, T, "m_LocalPosition.z", 0f, 0.6f, 3.4f, 9.6f, 5.4f, 12.6f, 7.2f, 17.4f, Len, 17.6f);
+        GameFlowKit.Curve(clip, world, camGo.transform, T, "localEulerAnglesRaw.y", 0f, 0f, 7f, 0f, 8.5f, 180f, Len, 180f);
+        GameFlowKit.Curve(clip, world, camGo.transform, T, "localEulerAnglesRaw.z", 0f, 0f, 9.1f, 0f, 9.2f, 1.4f, 9.3f, -1.1f, 9.45f, 0.7f, 9.7f, 0f);
+        GameFlowKit.Curve(clip, world, cor.leafL, T, "m_LocalPosition.x", 0f, -op / 4f, 3.0f, -op / 4f, 5.4f, -op * 0.75f, 8.1f, -op * 0.75f, 9.1f, -op / 4f);
+        GameFlowKit.Curve(clip, world, cor.leafR, T, "m_LocalPosition.x", 0f, op / 4f, 3.0f, op / 4f, 5.4f, op * 0.75f, 8.1f, op * 0.75f, 9.1f, op / 4f);
+        GameFlowKit.Curve(clip, world, beyondLight.transform, typeof(Light), "m_Intensity", 0f, 0f, 3.0f, 0f, 5.2f, 7f, 8.1f, 6f, 9.2f, 0f);
+        GameFlowKit.Switch(clip, world, sun.transform, 3.2f, 9.2f);
+        foreach (var red in GameFlowBuild.RedRunes(cor)) GameFlowKit.Switch(clip, world, red.transform, 9.0f);
+        GameFlowKit.Curve(clip, world, groups[0], typeof(CanvasGroup), "m_Alpha", 0f, 0f, 1.0f, 0f, 1.8f, 1f, 4.4f, 1f, 5.2f, 0f);
+        GameFlowKit.Curve(clip, world, groups[1], typeof(CanvasGroup), "m_Alpha", 0f, 0f, 8.0f, 0f, 8.8f, 1f, 10.4f, 1f, Len, 0f);
         GameFlowKit.FinishClip(clip, Len, "OnCutsceneEnd");
-
-        var ctrl = GameFlowKit.NewController("Opening_Cutscene", clip, false);
-        var animator = w.root.GetComponent<Animator>();
-        if (animator == null) animator = w.root.gameObject.AddComponent<Animator>();
+        var ctrl = GameFlowKit.NewController("Intro_Cutscene", clip, true);
+        var animator = world.gameObject.AddComponent<Animator>();
         animator.runtimeAnimatorController = ctrl;
-        animator.applyRootMotion = false;
         animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
-        var oc = w.root.GetComponent<OpeningSceneController>();
-        if (oc != null) { oc.cutsceneAnimator = animator; oc.cutsceneSeconds = Len; }
-        AssetDatabase.SaveAssets();
+
+        var ic = world.gameObject.AddComponent<IntroCutsceneController>();
+        ic.canvases = new[] { capCanvas };
+        ic.audioParent = world;
+        ic.length = Len;
     }
 
     // ================================================================ C2: endings
     static void BuildEnding(bool success, string path)
     {
-        var w = BuildWorld(success ? "success" : "fail");
-        var ui = GameFlowKit.Empty("UI", w.root, Vector3.zero);
-        var canvas = GameFlowKit.WorldCanvas("EndingCanvas", ui, new Vector3(0f, 1.95f, -2.5f), Vector3.zero, new Vector2(1400f, 800f), 1.9f);
-        GameFlowKit.FramedPanel("Panel", canvas.transform, new Vector2(1400f, 800f), Vector2.zero).GetComponent<Image>().color = new Color(1f, 0.82f, 0.45f, 0.5f);
-        string[] texts = success
-            ? new[] { "ברחתם!", "הקסם הוסר, והשערים נפתחו.\nהוגוורטס שקטה שוב, עד הסוד הבא.", "" }
-            : new[] { "הזמן אזל", "הקסם השתלט על המקום, והדרכים נסגרו.\nאולי בפעם הבאה תמצאו את הדרך החוצה.", "" };
-        var titleG = Group("G_Title", canvas.transform);
-        GameFlowKit.Text("Title", titleG, texts[0], 130f, success ? GameFlowKit.Gold : new Color(0.75f, 0.65f, 1f), new Vector2(1300f, 190f), new Vector2(0f, 250f), true);
-        var lineG = Group("G_Lines", canvas.transform);
-        GameFlowKit.Text("Lines", lineG, texts[1], 56f, new Color(0.96f, 0.93f, 0.85f), new Vector2(1300f, 250f), new Vector2(0f, 60f));
-        var timeG = Group("G_Time", canvas.transform);
-        var timeText = GameFlowKit.Text("Time", timeG, "", 64f, GameFlowKit.Gold, new Vector2(1300f, 90f), new Vector2(0f, -110f), true);
-        var btnG = Group("G_Buttons", canvas.transform);
-        var again = GameFlowKit.MakeButton("NewGame", btnG, "משחק חדש", new Vector2(520f, 120f), new Vector2(-300f, -270f), 60f);
-        var menu = GameFlowKit.MakeButton("Menu", btnG, "חזרה לתפריט הראשי", new Vector2(520f, 120f), new Vector2(300f, -270f), 54f);
-        foreach (var b in new[] { again, menu }) { var bc = b.gameObject.AddComponent<BoxCollider>(); bc.size = new Vector3(520f, 120f, 20f); }
-        GameFlowKit.Text("PcHint", btnG, "מחשב: Enter = משחק חדש, Backspace = תפריט", 28f, new Color(0.8f, 0.78f, 0.7f, 0.8f), new Vector2(1200f, 40f), new Vector2(0f, -345f));
+        NewScene();
+        var M = GameFlowBuild.MakeMats(success ? "GF_Win" : "GF_Fail",
+            success ? new Color(0.85f, 0.78f, 0.68f) : new Color(0.45f, 0.42f, 0.55f),
+            success ? Warm : new Color(0.6f, 0.5f, 1f, 1f));
+        if (success) GameFlowBuild.Environment(new Color(0.22f, 0.18f, 0.16f), new Color(0.35f, 0.26f, 0.18f), 0.012f);
+        else GameFlowBuild.Environment(new Color(0.06f, 0.05f, 0.1f), new Color(0.04f, 0.03f, 0.08f), 0.03f);
+        var world = new GameObject("World").transform;
 
-        var ctl = w.root.gameObject.AddComponent<EndingSceneController>();
+        const float W = 8f, L = 14f, H = 6f, Op = 3.2f;
+        var hall = GameFlowBuild.Hall(world, "Hall", Vector3.zero, W, L, H, M, true, Op);
+        GameFlowBuild.Torches(hall, W, L, M, 3.5f, 7f, success ? 1.4f : 0.9f, success ? new Color(1f, 0.72f, 0.4f) : new Color(0.6f, 0.45f, 1f));
+        var candles = GameFlowBuild.Candles(world, new Vector3(0f, 0f, -1f), success ? 12 : 14, 2.4f, M, 2.2f);
+
+        Light beyondLight, dawnLight = null;
+        GameObject sunGlow = null, shaft = null;
+        var beyond = GameFlowBuild.Beyond(world, new Vector3(0f, 0f, L / 2f), 8f, 14f, M, success);
+        if (success)
+        {
+            sunGlow = GameFlowKit.Quad("SunGlow", world, new Vector3(0f, 3.0f, L / 2f + 20f), Vector3.zero, new Vector2(30f, 22f),
+                GameFlowKit.Glow("GF_Win_Sun", GameFlowKit.Tex("glow.png"), new Color(1f, 0.85f, 0.55f, 1f), false));
+            sunGlow.SetActive(false);
+            shaft = GameFlowKit.Quad("GateShaft", world, new Vector3(0f, 2.6f, L / 2f - 3.2f), new Vector3(-6f, 0f, 0f), new Vector2(4.2f, 6f), M.shaft);
+            shaft.SetActive(false);
+            beyondLight = GameFlowKit.MakeLight("BeyondLight", world, new Vector3(0f, 2.5f, L / 2f + 1.5f), LightType.Point, new Color(1f, 0.85f, 0.6f), 0f, 14f);
+            dawnLight = GameFlowKit.MakeLight("DawnLight", world, new Vector3(0f, 5f, L / 2f + 4f), LightType.Directional, new Color(1f, 0.8f, 0.55f), 0f, 10f);
+            dawnLight.transform.localEulerAngles = new Vector3(8f, 180f, 0f);          // low sun shining into the hall
+            Moon(world, new Color(0.4f, 0.45f, 0.8f), 0.2f);
+        }
+        else
+        {
+            beyondLight = GameFlowKit.MakeLight("LastLight", world, new Vector3(0f, 2.5f, L / 2f + 1.5f), LightType.Point, new Color(0.6f, 0.4f, 1f), 3f, 10f);
+            Moon(world, new Color(0.45f, 0.45f, 0.85f), 0.22f);
+        }
+        var fill = GameFlowKit.MakeLight("HallFill", world, new Vector3(0f, 3.5f, -1f), LightType.Point,
+            success ? new Color(1f, 0.82f, 0.55f) : new Color(0.45f, 0.38f, 0.8f), success ? 1.0f : 0.8f, 9f);
+        var motes = success ? new Color(1f, 0.88f, 0.55f, 0.6f) : new Color(0.6f, 0.45f, 1f, 0.35f);
+        GameFlowKit.Particles("Motes", world, new Vector3(0f, 3f, 0f), M.mote, success ? 14f : 7f, 9f, 0.1f, 0.06f, motes, new Vector3(7f, 5f, 12f));
+        GameObject burstGo = null;
+        if (success)
+        {
+            var burst = GameFlowKit.Particles("GoldBurst", world, new Vector3(0f, 1.8f, L / 2f - 0.5f), M.mote, 0f, 3f, 2.6f, 0.07f, new Color(1f, 0.9f, 0.6f, 0.9f), Vector3.zero, -0.03f, false, 90, 85f);
+            burst.transform.localEulerAngles = new Vector3(-180f, 0f, 0f);       // toward the player
+            burst.gameObject.SetActive(false);
+            burstGo = burst.gameObject;
+        }
+        else
+        {
+            GameFlowKit.Particles("DarkHaze", world, new Vector3(0f, 1.2f, 0f), GameFlowKit.Glow("GF_Fail_Haze", GameFlowKit.Tex("glow.png"), Color.white, true),
+                3f, 9f, 0.12f, 1.4f, new Color(0.35f, 0.2f, 0.6f, 0.16f), new Vector3(7f, 1.5f, 11f));
+        }
+
+        GameFlowBuild.PlayerAndPlumbing(new Vector3(0f, 0f, -4.8f));
+
+        // --- the panel: appears only after the cinematic part
+        var canvas = GameFlowKit.WorldCanvas("EndingCanvas", world, new Vector3(0f, 1.75f, -2.6f), Vector3.zero, new Vector2(1200f, 760f), 1.5f);
+        GameFlowKit.FramedPanel("Panel", canvas.transform, new Vector2(1200f, 760f), Vector2.zero);
+        string title = success ? "הצלחתם לברוח!" : "הזמן אזל";
+        string body = success ? "פתרתם את האתגרים ומצאתם את הדרך החוצה מהאגף האסור."
+                              : "לא הצלחתם למצוא את הדרך החוצה בזמן.\nשערי האגף האסור ננעלו.";
+        GameFlowKit.Text("Title", canvas.transform, title, 120f, success ? GameFlowKit.Gold : new Color(0.8f, 0.7f, 1f), new Vector2(1100f, 170f), new Vector2(0f, 270f), true);
+        GameFlowKit.Text("Body", canvas.transform, body, 58f, new Color(0.97f, 0.95f, 0.9f), new Vector2(1080f, 220f), new Vector2(0f, 90f));
+        var timeText = GameFlowKit.Text("Time", canvas.transform, "", 66f, GameFlowKit.Gold, new Vector2(1000f, 90f), new Vector2(0f, -70f), true);
+        var again = GameFlowKit.MakeButton("NewGame", canvas.transform, "משחק חדש", new Vector2(480f, 120f), new Vector2(-270f, -250f), 62f);
+        var menu = GameFlowKit.MakeButton("Menu", canvas.transform, "חזרה לתפריט הראשי", new Vector2(480f, 120f), new Vector2(270f, -250f), 50f);
+        foreach (var b in new[] { again, menu }) { var bc = b.gameObject.AddComponent<BoxCollider>(); bc.size = new Vector3(480f, 120f, 20f); }
+
+        var ctl = world.gameObject.AddComponent<EndingSceneController>();
         ctl.success = success;
         ctl.timeText = timeText;
         ctl.menuButton = menu;
         ctl.newGameButton = again;
-        ctl.buttonsGroup = btnG.GetComponent<CanvasGroup>();
+        ctl.panelGroup = canvas.GetComponent<CanvasGroup>();
         ctl.canvases = new[] { canvas };
+        ctl.panelAppearAfter = success ? 8f : 10f;
 
-        const float Len = 12f;
+        // --- the animation
+        float len = success ? 9f : 11f;
         var clip = GameFlowKit.NewClip(success ? "Ending_Success" : "Ending_Fail");
-        GameFlowKit.Curve(clip, w.root, titleG, typeof(CanvasGroup), "m_Alpha", 0f, 0f, 1.5f, 0f, 3.2f, 1f, Len, 1f);
-        GameFlowKit.Curve(clip, w.root, lineG, typeof(CanvasGroup), "m_Alpha", 0f, 0f, 3.5f, 0f, 5.2f, 1f, Len, 1f);
-        GameFlowKit.Curve(clip, w.root, timeG, typeof(CanvasGroup), "m_Alpha", 0f, 0f, 5.6f, 0f, 6.8f, 1f, Len, 1f);
+        var T = typeof(Transform);
+        float open = Op * 0.75f, shut = Op / 4f;
         if (success)
         {
-            BookCurves(clip, w, 0.6f, 3.6f, 0f, 1f);
-            if (w.book != null) GameFlowKit.Curve(clip, w.root, w.book, typeof(Transform), "m_LocalPosition.y", 0f, 1.02f, 0.6f, 1.02f, 3.6f, 1.45f);
-            GameFlowKit.Curve(clip, w.root, w.bookLight.transform, typeof(Light), "m_Intensity", 0f, 0.6f, 5f, 3.8f, Len, 3.4f);
-            GameFlowKit.Curve(clip, w.root, w.ring, typeof(Transform), "m_LocalPosition.y", 0f, 0f, 9f, 0.7f, Len, 0.7f);
-            GameFlowKit.Curve(clip, w.root, w.ring, typeof(Transform), "localEulerAnglesRaw.y", 0f, 0f, Len, 40f);
-            if (w.burst != null) GameFlowKit.Switch(clip, w.root, w.burst, 1.2f);
+            // the old gate stands locked, then opens slowly to the dawn
+            GameFlowKit.Curve(clip, world, hall.leafL, T, "m_LocalPosition.x", 0f, -shut, 1.5f, -shut, 6.5f, -open);
+            GameFlowKit.Curve(clip, world, hall.leafR, T, "m_LocalPosition.x", 0f, shut, 1.5f, shut, 6.5f, open);
+            GameFlowKit.Curve(clip, world, beyondLight.transform, typeof(Light), "m_Intensity", 0f, 0f, 2f, 0f, 6.5f, 9f);
+            GameFlowKit.Curve(clip, world, dawnLight.transform, typeof(Light), "m_Intensity", 0f, 0f, 2f, 0f, 7f, 1.6f);
+            GameFlowKit.Curve(clip, world, fill.transform, typeof(Light), "m_Intensity", 0f, 0.5f, 7f, 1.2f);
+            GameFlowKit.Switch(clip, world, sunGlow.transform, 2.2f);
+            GameFlowKit.Switch(clip, world, shaft.transform, 3.2f);
+            GameFlowKit.Switch(clip, world, burstGo.transform, 3.4f);
+            GameFlowKit.Curve(clip, world, candles, T, "localEulerAnglesRaw.y", 0f, 0f, len, 30f);
         }
         else
         {
-            BookCurves(clip, w, 1.2f, 4.2f, 1f, 0f);
-            GameFlowKit.Curve(clip, w.root, w.bookLight.transform, typeof(Light), "m_Intensity", 0f, 1.2f, 2f, 1.2f, 6f, 0.25f, Len, 0.2f);
-            GameFlowKit.Curve(clip, w.root, w.ring, typeof(Transform), "m_LocalPosition.y", 0f, 0f, 9f, -0.7f, Len, -0.7f);
-            for (int i = 0; i < w.flames.Count; i++) GameFlowKit.Switch(clip, w.root, w.flames[i], 0.01f, 1.5f + i * 0.28f);
+            // the gate is still ajar, the light dies, the gate slams shut and locks, the candles go out one by one
+            GameFlowKit.Curve(clip, world, hall.leafL, T, "m_LocalPosition.x", 0f, -open * 0.9f, 1.0f, -open * 0.9f, 4.0f, -shut);
+            GameFlowKit.Curve(clip, world, hall.leafR, T, "m_LocalPosition.x", 0f, open * 0.9f, 1.0f, open * 0.9f, 4.0f, shut);
+            GameFlowKit.Curve(clip, world, beyondLight.transform, typeof(Light), "m_Intensity", 0f, 3f, 1.0f, 3f, 4.2f, 0f);
+            GameFlowKit.Curve(clip, world, fill.transform, typeof(Light), "m_Intensity", 0f, 0.8f, 5f, 0.5f, 10f, 0.12f);
+            foreach (var red in GameFlowBuild.RedRunes(hall)) GameFlowKit.Switch(clip, world, red.transform, 4.0f);
+            int i = 0;
+            foreach (Transform c in candles) { var f = c.Find("Flame"); if (f != null) GameFlowKit.Switch(clip, world, f, 0.01f, 4.6f + (i++) * 0.35f); }
         }
-        GameFlowKit.FinishClip(clip, Len, null);
+        GameFlowKit.FinishClip(clip, len, null);
         var ctrl = GameFlowKit.NewController(success ? "Ending_Success" : "Ending_Fail", clip, true);
-        var animator = w.root.gameObject.AddComponent<Animator>();
+        var animator = world.gameObject.AddComponent<Animator>();
         animator.runtimeAnimatorController = ctrl;
         animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
         Save(path);
-    }
-
-    static Transform Group(string name, Transform parent)
-    {
-        var go = new GameObject(name, typeof(RectTransform));
-        go.transform.SetParent(parent, false);
-        ((RectTransform)go.transform).sizeDelta = new Vector2(1400f, 800f);
-        go.AddComponent<CanvasGroup>();
-        return go.transform;
     }
 }

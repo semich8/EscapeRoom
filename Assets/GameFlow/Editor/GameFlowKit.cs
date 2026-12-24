@@ -226,12 +226,21 @@ public static class GameFlowKit
         return img;
     }
 
-    /// <summary>A dark panel with a thin gold frame, in the HUD's style.</summary>
+    /// <summary>A dark panel with a thin gold frame (like the HUD of the Basilisk room): dark fill, four gold edge strips.</summary>
     public static RectTransform FramedPanel(string name, Transform parent, Vector2 size, Vector2 pos)
     {
-        var frame = Panel(name, parent, size, pos, new Color(1f, 0.82f, 0.45f, 0.75f));
-        Panel("Fill", frame.transform, size - new Vector2(6f, 6f), Vector2.zero, new Color(0.02f, 0.03f, 0.06f, 0.86f));
-        return (RectTransform)frame.transform;
+        var fill = Panel(name, parent, size, pos, new Color(0.02f, 0.03f, 0.06f, 0.92f));
+        Edges(fill.transform, size, 4f);
+        return (RectTransform)fill.transform;
+    }
+
+    public static void Edges(Transform parent, Vector2 size, float b)
+    {
+        var gold = new Color(1f, 0.82f, 0.45f, 0.95f);
+        Panel("EdgeTop", parent, new Vector2(size.x, b), new Vector2(0f, size.y / 2f - b / 2f), gold);
+        Panel("EdgeBottom", parent, new Vector2(size.x, b), new Vector2(0f, -size.y / 2f + b / 2f), gold);
+        Panel("EdgeLeft", parent, new Vector2(b, size.y), new Vector2(-size.x / 2f + b / 2f, 0f), gold);
+        Panel("EdgeRight", parent, new Vector2(b, size.y), new Vector2(size.x / 2f - b / 2f, 0f), gold);
     }
 
     public static TextMeshProUGUI Text(string name, Transform parent, string text, float size, Color color, Vector2 boxSize, Vector2 pos,
@@ -267,15 +276,15 @@ public static class GameFlowKit
         var btn = go.AddComponent<Button>();
         btn.targetGraphic = img;
         var colors = btn.colors;
-        colors.normalColor = new Color(0.30f, 0.20f, 0.06f, 0.95f);
-        colors.highlightedColor = new Color(0.62f, 0.44f, 0.12f, 1f);
-        colors.pressedColor = new Color(1f, 0.82f, 0.45f, 1f);
+        colors.normalColor = new Color(0.06f, 0.07f, 0.12f, 0.96f);
+        colors.highlightedColor = new Color(0.20f, 0.17f, 0.08f, 1f);
+        colors.pressedColor = new Color(0.45f, 0.35f, 0.12f, 1f);
         colors.selectedColor = colors.normalColor;
         colors.disabledColor = new Color(0.2f, 0.2f, 0.2f, 0.5f);
         colors.fadeDuration = 0.12f;
         btn.colors = colors;
-        Panel("Frame", go.transform, size + new Vector2(6f, 6f), Vector2.zero, new Color(1f, 0.82f, 0.45f, 0.9f)).transform.SetAsFirstSibling();
-        Text("Label", go.transform, label, fontSize, new Color(1f, 0.93f, 0.75f), size, Vector2.zero, true);
+        Edges(go.transform, size, 5f);
+        Text("Label", go.transform, label, fontSize, Color.white, size, Vector2.zero, true);
         return btn;
     }
 

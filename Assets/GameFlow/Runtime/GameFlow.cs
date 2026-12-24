@@ -44,6 +44,14 @@ public class GameFlow : MonoBehaviour
 
     // ------------------------------------------------------------ public API
     public static void StartGame()       { Ensure().BeginRun(); }
+    /// <summary>The Start button: plays the intro cinematic (if it exists), which then calls StartGame().</summary>
+    public static void PlayIntro()
+    {
+        var f = Ensure();
+        if (!string.IsNullOrEmpty(Config.introScene) && Application.CanStreamedLevelBeLoaded(Config.introScene))
+            f.StartTransition(Config.introScene, TransitionKind.Menu);
+        else f.BeginRun();
+    }
     public static void ReturnToMenu()    { Ensure().StartTransition(Config.openingScene, TransitionKind.Menu); }
     public static void Succeed()         { Ensure().EndRun(GameResult.Success); }
     public static void Fail()            { Ensure().EndRun(GameResult.Failure); }
@@ -129,10 +137,14 @@ public class GameFlow : MonoBehaviour
         if (next == null)
         {
             if (Config.winWhenListedRoomsDone) EndRun(GameResult.Success);
-            else Say("חדר הבסיליסק הושלם! המשחק המלא יסתיים כשהחדר השני יחובר.");
+            else Say("הדרך נפתחה!");                       // developer note: the full game ends only when the other room(s) are connected
         }
         else if (Application.CanStreamedLevelBeLoaded(next)) StartTransition(next, TransitionKind.Room);
-        else Say("חדר הבסיליסק הושלם! החדר הבא (" + next + ") עדיין לא חובר לפרויקט.");
+        else
+        {
+            Say("הדרך נפתחה!");
+            Debug.Log("[GameFlow] The next room '" + next + "' is not in the Build Settings yet.");
+        }
     }
 
     void OnTimerExpired()

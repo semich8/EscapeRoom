@@ -15,9 +15,10 @@ public class EndingSceneController : MonoBehaviour
     public TMP_Text timeText;
     public Button menuButton;
     public Button newGameButton;
-    public CanvasGroup buttonsGroup;
+    [Tooltip("The whole panel (text, time, buttons). It appears only after the ending's cinematic part.")]
+    public CanvasGroup panelGroup;
     public Canvas[] canvases;
-    public float buttonsAppearAfter = 7f;
+    public float panelAppearAfter = 8f;
 
     float m_Born;
     bool m_Leaving;
@@ -42,14 +43,15 @@ public class EndingSceneController : MonoBehaviour
         }
         m_Click = GameFlowAudio.Make(parent, "Click", GameFlowAudio.Click(), false, 0.8f, false);
 
-        float left = GameFlow.LastTimeLeft >= 0f ? GameFlow.LastTimeLeft : (success ? 214f : 0f);   // sample value when tested directly
+        // a real remaining time after a real win; otherwise (scene opened directly in the editor) a sample value
+        float left = success && GameFlow.LastResult == GameResult.Success && GameFlow.LastTimeLeft >= 0f ? GameFlow.LastTimeLeft : 214f;
         int secs = Mathf.CeilToInt(left);
         if (timeText != null)
             timeText.text = success ? "זמן שנותר: " + (secs / 60) + ":" + (secs % 60).ToString("00") : "";
 
         if (menuButton != null) { menuButton.onClick.RemoveListener(OnMenu); menuButton.onClick.AddListener(OnMenu); }
         if (newGameButton != null) { newGameButton.onClick.RemoveListener(OnNewGame); newGameButton.onClick.AddListener(OnNewGame); }
-        if (buttonsGroup != null) { buttonsGroup.alpha = 0f; buttonsGroup.interactable = false; buttonsGroup.blocksRaycasts = false; }
+        if (panelGroup != null) { panelGroup.alpha = 0f; panelGroup.interactable = false; panelGroup.blocksRaycasts = false; }
         m_Born = Time.time;
         GameFlow.FadeIn(2.2f);
     }
@@ -63,15 +65,15 @@ public class EndingSceneController : MonoBehaviour
     void Update()
     {
         float since = Time.time - m_Born;
-        if (buttonsGroup != null && since > buttonsAppearAfter)
+        if (panelGroup != null && since > panelAppearAfter)
         {
-            buttonsGroup.alpha = Mathf.MoveTowards(buttonsGroup.alpha, 1f, Time.deltaTime * 0.8f);
-            bool on = buttonsGroup.alpha > 0.6f;
-            buttonsGroup.interactable = on;
-            buttonsGroup.blocksRaycasts = on;
+            panelGroup.alpha = Mathf.MoveTowards(panelGroup.alpha, 1f, Time.deltaTime * 0.7f);
+            bool on = panelGroup.alpha > 0.6f;
+            panelGroup.interactable = on;
+            panelGroup.blocksRaycasts = on;
         }
         var kb = Keyboard.current;
-        if (kb != null && since > 1f)
+        if (kb != null && since > panelAppearAfter)
         {
             if (kb.enterKey.wasPressedThisFrame) OnNewGame();
             else if (kb.backspaceKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame) OnMenu();

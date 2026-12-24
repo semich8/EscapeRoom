@@ -11,6 +11,8 @@ public static class GameFlowAudio
 
     public static AudioClip Click()   { return SnakeRoomUtil.SelectClip(); }               // the wand's own "select" sound
     public static AudioClip Fire()    { return SnakeRoomSynth.FireLoop(); }                 // candle crackle, loops
+    public static AudioClip Gate()    { return SnakeRoomSynth.GateGroan(); }                // heavy stone moving
+    public static AudioClip Thud()    { return SnakeRoomSynth.ShieldClang(); }              // the lock
     public static AudioClip Win()     { return SnakeRoomSynth.Success(); }
     public static AudioClip Lose()    { return SnakeRoomSynth.Extinguish(); }               // the flames go out
 
