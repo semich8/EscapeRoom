@@ -20,6 +20,7 @@ public static class GameFlowInstaller
     static readonly Color Warm = new Color(1f, 0.78f, 0.4f, 1f);
 
     // ================================================================ menu commands
+    // [INTRO FIX V2] marker: this file contains the "slab not static" fix and the two Intro DEBUG test commands.
     [MenuItem("Tools/Basilisk/Flow/B) Build Opening menu scene")]
     static void BuildOpening()
     {
@@ -82,6 +83,24 @@ public static class GameFlowInstaller
 
     [MenuItem("Tools/Basilisk/Flow/Test/Open INTRO cutscene scene (preview)")]
     static void PreviewIntro() { OpenForPreview(IntroPath); }
+
+    [MenuItem("Tools/Basilisk/Flow/Test/Intro DEBUG: show the corridor with the wall fully open (Edit mode, do NOT save)")]
+    static void IntroDebugEdit()
+    {
+        OpenForPreview(IntroPath);
+        var ic = Object.FindFirstObjectByType<IntroCutsceneController>();
+        if (ic == null) { Debug.LogError("[GameFlow] No IntroCutsceneController in the scene. Run C1 first."); return; }
+        ic.ShowOpenState();
+        Debug.LogWarning("[GameFlow] Intro scene shown with the wall open (Edit mode). This changes the open scene only; do NOT save it (close without saving, or run C1 again).");
+    }
+
+    [MenuItem("Tools/Basilisk/Flow/Test/Intro DEBUG: Play the intro scene frozen with the wall open")]
+    static void IntroDebugPlay()
+    {
+        OpenForPreview(IntroPath);
+        EditorPrefs.SetBool("GF_IntroDebugOpen", true);          // read once by IntroCutsceneController.Start
+        EditorApplication.isPlaying = true;
+    }
 
     [MenuItem("Tools/Basilisk/Flow/Test/Open the Opening scene (then press Play)")]
     static void OpenOpening() { OpenForPreview(OpeningPath); }
@@ -196,8 +215,24 @@ public static class GameFlowInstaller
         var spin = GameFlowKit.Empty("SigilSpin", world, new Vector3(0f, 0.03f, 0f));
         var sm = spin.gameObject.AddComponent<MagicMotion>();
         sm.bob = Vector3.zero; sm.spinDegreesPerSecond = 6f;
-        GameFlowKit.Quad("Sigil", spin, Vector3.zero, new Vector3(90f, 0f, 0f), new Vector2(3.6f, 3.6f), M.runeGold);
-        GameFlowBuild.Candles(world, Vector3.zero, 18, 2.3f, M);
+        // the Deathly Hallows sign: thin glowing gold LINES lying on the floor (triangle, circle inside it, vertical line).
+        // No texture and no filled surface, so the floor and the carpet stay visible inside the shapes.
+        var sign = GameFlowKit.Empty("DeathlyHallowsSign", spin, Vector3.zero);
+        sign.localEulerAngles = new Vector3(90f, 0f, 0f);
+        GameFlowBuild.HallowsSign(sign, 1.62f);
+        var candleRing = GameFlowBuild.Candles(world, Vector3.zero, 18, 2.3f, M);
+        // the one candle that floats between the player and the title (dead centre of the view) is removed; the others stay
+        var eye = new Vector3(0f, 1.6f, -4.6f);
+        for (int i = candleRing.childCount - 1; i >= 0; i--)
+        {
+            var cd = candleRing.GetChild(i);
+            var rel = cd.position - eye;
+            if (cd.position.z < 0.5f && Mathf.Abs(Mathf.Atan2(rel.x, rel.z) * Mathf.Rad2Deg) < 8f)
+            {
+                Debug.Log("[GameFlow B] removed the candle in front of the title: " + cd.name + " at " + cd.position);
+                Object.DestroyImmediate(cd.gameObject);
+            }
+        }
         Moon(world, new Color(0.55f, 0.65f, 1f), 0.5f);
         var center = GameFlowKit.MakeLight("CenterLight", world, new Vector3(0f, 1.7f, 0f), LightType.Point, new Color(1f, 0.74f, 0.42f), 2.2f, 7f);
         var cm = center.gameObject.AddComponent<MagicMotion>();
@@ -226,14 +261,14 @@ public static class GameFlowInstaller
         title.rectTransform.sizeDelta = new Vector2(11f, 1.6f);
         title.textWrappingMode = TextWrappingModes.NoWrap;
 
-        var story = GameFlowKit.WorldCanvas("StoryCanvas", ui, new Vector3(-0.95f, 1.6f, -2.6f), new Vector3(0f, -25f, 0f), new Vector2(900f, 640f), 0.95f);
+        var story = GameFlowKit.WorldCanvas("StoryCanvas", ui, new Vector3(-0.95f, 1.3f, -2.6f), new Vector3(0f, -25f, 0f), new Vector2(900f, 640f), 0.95f);
         GameFlowKit.FramedPanel("Panel", story.transform, new Vector2(900f, 640f), Vector2.zero);
         GameFlowKit.Text("Heading", story.transform, "המשימה", 62f, GameFlowKit.Gold, new Vector2(800f, 100f), new Vector2(0f, 230f), true);
         GameFlowKit.Text("Body", story.transform,
             "במהלך שיטוט לילי בהוגוורטס גיליתם מעבר סודי שלא הכרתם. ברגע שנכנסתם, המעבר ננעל מאחוריכם.\n\nלרשותכם שרביט ועשר דקות למצוא דרך חזרה.",
             44f, new Color(0.96f, 0.93f, 0.86f), new Vector2(810f, 440f), new Vector2(0f, -40f));
 
-        var ctrl = GameFlowKit.WorldCanvas("ControlsCanvas", ui, new Vector3(0.95f, 1.6f, -2.6f), new Vector3(0f, 25f, 0f), new Vector2(900f, 640f), 0.95f);
+        var ctrl = GameFlowKit.WorldCanvas("ControlsCanvas", ui, new Vector3(0.95f, 1.3f, -2.6f), new Vector3(0f, 25f, 0f), new Vector2(900f, 640f), 0.95f);
         GameFlowKit.FramedPanel("Panel", ctrl.transform, new Vector2(900f, 640f), Vector2.zero);
         GameFlowKit.Text("Heading", ctrl.transform, "בקרים", 62f, GameFlowKit.Gold, new Vector2(800f, 100f), new Vector2(0f, 240f), true);
         GameFlowKit.Text("Rows", ctrl.transform,
@@ -253,104 +288,165 @@ public static class GameFlowInstaller
         ctl.audioParent = world;
     }
 
-    // ================================================================ C1: the intro cutscene scene
+    // ================================================================ C1: the intro cutscene scene (all around the player, no screen)
+    // Story told by the world: a moonlit corridor, a part of the stone wall slides aside and shows a secret passage whose torches
+    // light up one by one; fade to black; the player is inside the passage and the wall slides shut behind them and locks.
+    // The sequence is played by IntroCutsceneController (a timeline in code). No signs, no book, no text.
+    // The "Performance" URP asset (Low quality / Quest) switches additional lights OFF, so torches are lit with glowing quads.
+    static Transform TorchWithGlow(Transform parent, Vector3 pos, float side, GameFlowBuild.Mats M, Material poolWall, Material poolFloor, float wallSize, float floorSize)
+    {
+        GameFlowBuild.Torch(parent, pos, M, 0f, Warm);
+        var t = parent.GetChild(parent.childCount - 1);
+        float inward = -side;
+        var glow = GameFlowKit.Empty("Glow", t, Vector3.zero);
+        GameFlowKit.Quad("WallPool", glow, new Vector3(inward * 0.12f, 0.15f, 0f), new Vector3(0f, side * 90f, 0f), new Vector2(wallSize, wallSize), poolWall);
+        GameFlowKit.Quad("FloorPool", glow, new Vector3(inward * 1.2f, -pos.y + 0.04f, 0f), new Vector3(90f, 0f, 0f), new Vector2(floorSize, floorSize), poolFloor);
+        return t;
+    }
+
     static void BuildIntroScene()
     {
+        // remove the leftovers of earlier versions of this scene (animation clip, signs, old materials)
+        foreach (var old in new[] { GameFlowKit.Dir + "/Textures/GateSeal.png", GameFlowKit.Dir + "/Materials/GF_Intro_SealGold.mat", GameFlowKit.Dir + "/Materials/GF_Intro_SealRed.mat",
+                                     GameFlowKit.Dir + "/Materials/GF_Intro_Gold.mat", GameFlowKit.Dir + "/Materials/IntroCameraRT.renderTexture",
+                                     GameFlowKit.Dir + "/Animation/Intro_Cutscene.anim", GameFlowKit.Dir + "/Animation/Intro_Cutscene.controller" })
+            if (AssetDatabase.LoadAssetAtPath<Object>(old) != null) AssetDatabase.DeleteAsset(old);
+
+        Debug.Log("[INTRO FIX V2] Building updated intro scene (slab not static, wide lit passage, wall stays open ~3 s before the fade)");
         NewScene();
-        var M = GameFlowBuild.MakeMats("GF_Intro", new Color(0.55f, 0.55f, 0.68f), Warm);
-        GameFlowBuild.Environment(new Color(0.08f, 0.09f, 0.16f), new Color(0.04f, 0.05f, 0.1f), 0.03f);
+        var M = GameFlowBuild.MakeMats("GF_Intro", new Color(0.88f, 0.86f, 0.95f), Warm);
+        GameFlowBuild.Environment(new Color(0.13f, 0.14f, 0.21f), new Color(0.04f, 0.045f, 0.08f), 0.018f);
         var world = new GameObject("World").transform;
 
-        // --- the antechamber where the player stands: dark, a few candles, a big framed window on the far wall
-        var ante = GameFlowBuild.Hall(world, "Antechamber", Vector3.zero, 7f, 8f, 5f, M, false);
-        GameFlowBuild.Candles(world, new Vector3(0f, 0f, 0f), 8, 2.0f, M, 2.2f);
-        Moon(world, new Color(0.35f, 0.4f, 0.8f), 0.25f);
-        var pulse = GameFlowKit.MakeLight("ScreenGlow", world, new Vector3(0f, 2.4f, 2.6f), LightType.Point, new Color(0.7f, 0.6f, 1f), 1.2f, 7f);
-        var pm = pulse.gameObject.AddComponent<MagicMotion>();
-        pm.bob = Vector3.zero; pm.flickerLight = pulse; pm.flickerAmount = 0.25f; pm.bobSpeed = 0.3f;
-        GameFlowKit.MakeLight("Fill", world, new Vector3(0f, 3.5f, -2f), LightType.Point, new Color(1f, 0.8f, 0.55f), 0.7f, 8f);
-        GameFlowKit.Particles("Dust", world, new Vector3(0f, 2.5f, 0f), M.mote, 6f, 9f, 0.06f, 0.05f, new Color(1f, 0.85f, 0.5f, 0.45f), new Vector3(6f, 4f, 7f));
-
-        // the cinematic camera's picture on a gold-framed window
-        GameFlowKit.EnsureFolder(GameFlowKit.Dir + "/Materials");
-        const string rtPath = GameFlowKit.Dir + "/Materials/IntroCameraRT.renderTexture";
-        AssetDatabase.DeleteAsset(rtPath);
-        var rt = new RenderTexture(1280, 720, 16) { name = "IntroCameraRT" };
-        AssetDatabase.CreateAsset(rt, rtPath);
-        var screenMat = GameFlowKit.Unlit("GF_Intro_Screen", rt, Color.white);
-        var gold = GameFlowKit.Lit("GF_Intro_Gold", GameFlowKit.Tex("marble_black.png"), new Color(1f, 0.82f, 0.4f), Vector2.one, 0.7f, new Color(0.25f, 0.18f, 0.05f));
-        const float sw = 3.6f, sh = 2.025f, sy = 2.45f, sz = 3.85f;
-        GameFlowKit.Quad("Screen", world, new Vector3(0f, sy, sz), Vector3.zero, new Vector2(sw, sh), screenMat);
-        GameFlowKit.Box("FrameTop", world, new Vector3(0f, sy + sh / 2f + 0.08f, sz + 0.02f), new Vector3(sw + 0.4f, 0.16f, 0.15f), gold, false);
-        GameFlowKit.Box("FrameBottom", world, new Vector3(0f, sy - sh / 2f - 0.08f, sz + 0.02f), new Vector3(sw + 0.4f, 0.16f, 0.15f), gold, false);
-        GameFlowKit.Box("FrameLeft", world, new Vector3(-sw / 2f - 0.12f, sy, sz + 0.02f), new Vector3(0.16f, sh, 0.15f), gold, false);
-        GameFlowKit.Box("FrameRight", world, new Vector3(sw / 2f + 0.12f, sy, sz + 0.02f), new Vector3(0.16f, sh, 0.15f), gold, false);
-
-        // --- the corridor with the gate (far away from the antechamber, filmed by the cinematic camera)
-        var cine = GameFlowKit.Empty("Cinematic", world, Vector3.zero);
-        var cor = GameFlowBuild.Hall(cine, "Corridor", new Vector3(60f, 0f, 7f), 5f, 14f, 4.8f, M, true, 2.4f);
-        GameFlowBuild.Torches(cor, 5f, 14f, M, 3.4f, 6.8f, 1.6f, new Color(1f, 0.7f, 0.35f));
-        var beyond = GameFlowBuild.Beyond(cine, new Vector3(60f, 0f, 14f), 8f, 12f, M, true);
-        var beyondLight = GameFlowKit.MakeLight("BeyondLight", cine, new Vector3(60f, 2.5f, 15.5f), LightType.Point, new Color(1f, 0.85f, 0.6f), 0f, 12f);
-        var sun = GameFlowKit.Quad("BeyondGlow", cine, new Vector3(60f, 2.2f, 15f), Vector3.zero, new Vector2(7f, 6f),
-            GameFlowKit.Glow("GF_Intro_Glow", GameFlowKit.Tex("glow.png"), new Color(1f, 0.9f, 0.7f, 0.9f), false));
-        sun.SetActive(false);
-
-        var camGo = new GameObject("CinemaCam");
-        camGo.transform.SetParent(cine, false);
-        camGo.transform.position = new Vector3(60f, 1.6f, 0.6f);
-        var cam = camGo.AddComponent<Camera>();
-        cam.targetTexture = rt;
-        cam.fieldOfView = 62f;
-        cam.clearFlags = CameraClearFlags.SolidColor;
-        cam.backgroundColor = Color.black;
-        cam.nearClipPlane = 0.05f;
-        cam.farClipPlane = 80f;
-        cam.depth = -10f;
-
-        GameFlowBuild.PlayerAndPlumbing(new Vector3(0f, 0f, -2.2f));
-
-        // --- subtitles: big, short, over the lower part of the window (nothing else is there)
-        var capCanvas = GameFlowKit.WorldCanvas("SubtitleCanvas", world, new Vector3(0f, sy - 0.62f, sz - 0.06f), Vector3.zero, new Vector2(1400f, 200f), 3.2f);
-        capCanvas.GetComponent<UnityEngine.UI.GraphicRaycaster>().enabled = false;
-        capCanvas.GetComponent<UnityEngine.XR.Interaction.Toolkit.UI.TrackedDeviceGraphicRaycaster>().enabled = false;
-        string[] lines = { "מעבר סודי נחשף...", "...והוא ננעל מאחוריכם" };
-        var groups = new Transform[2];
-        for (int i = 0; i < 2; i++)
+        // the corridor: 6 m wide, 11 m long (z -2 .. 9); the end wall is at z = 9 and has an opening 2.4 m wide that a stone slab closes
+        const float W = 6f, L = 11f, H = 5.4f, Op = 2.4f, CenterZ = 3.5f, WallZ = CenterZ + L / 2f, PlayerZ = 3.5f;
+        var cor = GameFlowBuild.Hall(world, "Corridor", new Vector3(0f, 0f, CenterZ), W, L, H, M, true, Op, false);
+        foreach (var n in new[] { "FrameL", "FrameR", "FrameTop", "LeafL", "LeafR" })           // the secret door must look like plain wall
         {
-            groups[i] = Group("Subtitle" + (i + 1), capCanvas.transform, new Vector2(1400f, 200f));
-            groups[i].GetComponent<CanvasGroup>().alpha = 0f;
-            GameFlowKit.Panel("Band", groups[i], new Vector2(1100f, 150f), Vector2.zero, new Color(0f, 0f, 0f, 0.55f));
-            GameFlowKit.Text("Text", groups[i], lines[i], 96f, Color.white, new Vector2(1100f, 150f), Vector2.zero, true);
+            var f = GameFlowBuild.FindDeep(cor.root, n);
+            if (f != null) Object.DestroyImmediate(f.gameObject);
         }
+        var carpet = GameFlowKit.Lit("GF_Intro_Carpet", GameFlowKit.Tex("carpet.png"), new Color(0.75f, 0.7f, 0.75f), new Vector2(1f, 5f), 0.1f);
+        var windowMat = GameFlowKit.Unlit("GF_Intro_Window", GameFlowKit.Tex("window.png"), new Color(0.45f, 0.53f, 0.95f));
+        var moonShaft = GameFlowKit.Glow("GF_Intro_MoonShaft", GameFlowKit.Tex("shaft.png"), new Color(0.3f, 0.4f, 0.9f, 0.3f), false);
+        GameFlowBuild.Detail(cor, W, L, H, M, 2.5f, carpet, windowMat, moonShaft);            // pillars at world z 0.5, 3.0, 5.5, 8.0; gothic windows with moonlight
 
-        // --- the animation (11 s): camera flight, gate opens, camera passes through, gate closes and locks
-        const float Len = 11f;
-        float op = cor.opening;
-        var clip = GameFlowKit.NewClip("Intro_Cutscene");
-        var T = typeof(Transform);
-        GameFlowKit.Curve(clip, world, camGo.transform, T, "m_LocalPosition.x", 0f, 60f, Len, 60f);
-        GameFlowKit.Curve(clip, world, camGo.transform, T, "m_LocalPosition.y", 0f, 1.6f, 4f, 1.7f, 8f, 1.6f, Len, 1.6f);
-        GameFlowKit.Curve(clip, world, camGo.transform, T, "m_LocalPosition.z", 0f, 0.6f, 3.4f, 9.6f, 5.4f, 12.6f, 7.2f, 17.4f, Len, 17.6f);
-        GameFlowKit.Curve(clip, world, camGo.transform, T, "localEulerAnglesRaw.y", 0f, 0f, 7f, 0f, 8.5f, 180f, Len, 180f);
-        GameFlowKit.Curve(clip, world, camGo.transform, T, "localEulerAnglesRaw.z", 0f, 0f, 9.1f, 0f, 9.2f, 1.4f, 9.3f, -1.1f, 9.45f, 0.7f, 9.7f, 0f);
-        GameFlowKit.Curve(clip, world, cor.leafL, T, "m_LocalPosition.x", 0f, -op / 4f, 3.0f, -op / 4f, 5.4f, -op * 0.75f, 8.1f, -op * 0.75f, 9.1f, -op / 4f);
-        GameFlowKit.Curve(clip, world, cor.leafR, T, "m_LocalPosition.x", 0f, op / 4f, 3.0f, op / 4f, 5.4f, op * 0.75f, 8.1f, op * 0.75f, 9.1f, op / 4f);
-        GameFlowKit.Curve(clip, world, beyondLight.transform, typeof(Light), "m_Intensity", 0f, 0f, 3.0f, 0f, 5.2f, 7f, 8.1f, 6f, 9.2f, 0f);
-        GameFlowKit.Switch(clip, world, sun.transform, 3.2f, 9.2f);
-        foreach (var red in GameFlowBuild.RedRunes(cor)) GameFlowKit.Switch(clip, world, red.transform, 9.0f);
-        GameFlowKit.Curve(clip, world, groups[0], typeof(CanvasGroup), "m_Alpha", 0f, 0f, 1.0f, 0f, 1.8f, 1f, 4.4f, 1f, 5.2f, 0f);
-        GameFlowKit.Curve(clip, world, groups[1], typeof(CanvasGroup), "m_Alpha", 0f, 0f, 8.0f, 0f, 8.8f, 1f, 10.4f, 1f, Len, 0f);
-        GameFlowKit.FinishClip(clip, Len, "OnCutsceneEnd");
-        var ctrl = GameFlowKit.NewController("Intro_Cutscene", clip, true);
-        var animator = world.gameObject.AddComponent<Animator>();
-        animator.runtimeAnimatorController = ctrl;
-        animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+        // the part of the wall that slides: same stone as the wall, tiled to match
+        var slabMat = GameFlowKit.Lit("GF_Intro_Slab", GameFlowKit.Tex("stone_b.png"), new Color(0.88f, 0.86f, 0.95f), new Vector2(3.5f, 1.6f), 0.15f);
+        // IMPORTANT: GameFlowKit.Box marks every box "Batching Static", and Unity does not draw a moved static-batched object in its new
+        // place. The slab must move, so its static flags are cleared. It is also 2 cm BEHIND the wall surface (not in front of it),
+        // so that it slides invisibly into the thickness of the wall.
+        var slab = GameFlowKit.Box("SecretSlab", cor.root, new Vector3(0f, 2.1f, L / 2f + 0.15f), new Vector3(Op + 0.04f, 4.2f, 0.26f), slabMat);
+        GameObjectUtility.SetStaticEditorFlags(slab, 0);
+
+        // the secret passage behind the wall: 2.4 m wide, 4.2 m high, 8.3 m long
+        var passage = GameFlowKit.Empty("Passage", world, new Vector3(0f, 0f, WallZ));
+        const float PL = 8.3f;
+        var pFloor = GameFlowKit.Lit("GF_Intro_PassageFloor", GameFlowKit.Tex("stone_c.png"), new Color(0.55f, 0.53f, 0.58f), new Vector2(1.5f, 4f), 0.2f);
+        GameFlowKit.Box("Floor", passage, new Vector3(0f, -0.1f, PL / 2f), new Vector3(4.2f, 0.2f, PL), pFloor);
+        GameFlowKit.Box("Ceiling", passage, new Vector3(0f, 4.3f, PL / 2f), new Vector3(4.2f, 0.2f, PL), M.ceiling);
+        GameFlowKit.Box("WallL", passage, new Vector3(-1.95f, 2.1f, PL / 2f), new Vector3(0.3f, 4.2f, PL), M.stoneSide);
+        GameFlowKit.Box("WallR", passage, new Vector3(1.95f, 2.1f, PL / 2f), new Vector3(0.3f, 4.2f, PL), M.stoneSide);
+        GameFlowKit.Box("End", passage, new Vector3(0f, 2.2f, PL + 0.15f), new Vector3(4.2f, 4.4f, 0.3f), M.stoneEnd);
+
+        // torches (flame + glowing pools standing in for light)
+        var poolWall = GameFlowKit.Glow("GF_Intro_PoolWall", GameFlowKit.Tex("glow.png"), new Color(1f, 0.62f, 0.28f, 0.55f), false);
+        var poolFloor = GameFlowKit.Glow("GF_Intro_PoolFloor", GameFlowKit.Tex("glow.png"), new Color(1f, 0.58f, 0.25f, 0.42f), false);
+        var corridorTorches = new List<Transform>();
+        foreach (float z in new[] { 3.0f, 5.5f, 8.0f })                                              // on the pillars
+            foreach (float side in new[] { -1f, 1f })
+                corridorTorches.Add(TorchWithGlow(cor.root, new Vector3(side * 2.42f, 2.5f, z - CenterZ), side, M, poolWall, poolFloor, 3.4f, 4.2f));
+        var passageTorches = new List<Transform>();
+        foreach (float z in new[] { 3.0f, 4.2f, 5.4f, 6.6f })                                        // inside the passage: the warm light that shines out (deep enough to be seen through the opening)
+            foreach (float side in new[] { -1f, 1f })
+                passageTorches.Add(TorchWithGlow(passage, new Vector3(side * 1.72f, 2.4f, z), side, M, poolWall, poolFloor, 3.0f, 4.0f));
+
+        var moon = Moon(world, new Color(0.5f, 0.57f, 0.98f), 0.8f);
+
+        // warm glow in the opening (visible when the slab is aside) and the dust of the moving stones
+        var mistGo = GameFlowKit.Quad("PassageGlow", world, new Vector3(0f, 2.1f, WallZ + 0.2f), Vector3.zero, new Vector2(2.6f, 4.2f),
+            GameFlowKit.Glow("GF_Intro_Mist", GameFlowKit.Tex("glow.png"), new Color(1f, 0.74f, 0.4f, 0.45f), false));
+        mistGo.SetActive(false);
+        var slabDust = GameFlowKit.Particles("SlabDust", world, new Vector3(0f, 0.9f, WallZ - 0.1f), M.mote, 28f, 2.2f, 0.25f, 0.4f, new Color(0.75f, 0.7f, 0.65f, 0.35f), new Vector3(2.6f, 1.8f, 0.2f), -0.03f);
+        slabDust.gameObject.SetActive(false);
+
+        // the small golden ball of light with a faint trail of glowing particles (the trail stays behind it in the world)
+        var orbRoot = GameFlowKit.Empty("LightBall", world, new Vector3(0f, 1.55f, PlayerZ + 1.3f));
+        GameFlowKit.Quad("Core", orbRoot, Vector3.zero, Vector3.zero, new Vector2(0.2f, 0.2f), GameFlowKit.Glow("GF_Intro_OrbCore", GameFlowKit.Tex("glow.png"), new Color(1f, 0.93f, 0.68f, 1f), false));
+        GameFlowKit.Quad("Halo", orbRoot, Vector3.zero, Vector3.zero, new Vector2(0.75f, 0.75f), GameFlowKit.Glow("GF_Intro_OrbHalo", GameFlowKit.Tex("glow.png"), new Color(1f, 0.74f, 0.34f, 0.55f), false));
+        var trail = GameFlowKit.Particles("Trail", orbRoot, Vector3.zero, M.mote, 45f, 1.6f, 0.03f, 0.09f, new Color(1f, 0.85f, 0.5f, 0.9f), Vector3.zero);
+        orbRoot.gameObject.SetActive(false);
+
+        GameFlowBuild.PlayerAndPlumbing(new Vector3(0f, 0f, PlayerZ));
 
         var ic = world.gameObject.AddComponent<IntroCutsceneController>();
-        ic.canvases = new[] { capCanvas };
         ic.audioParent = world;
-        ic.length = Len;
+        ic.length = 13.7f;
+        ic.mainLight = moon;
+        ic.corridorTorches = corridorTorches.ToArray();
+        ic.passageTorches = passageTorches.ToArray();
+        ic.slab = slab.transform;
+        ic.openDistance = Op + 0.1f;
+        ic.passageMist = mistGo.GetComponent<Renderer>();
+        ic.slabDust = slabDust.gameObject;
+        ic.orb = orbRoot;
+        ic.orbTrail = trail.gameObject;
+        Debug.Log("[GameFlow C1] Intro built (no camera animation, no signs, no text): " + corridorTorches.Count + " corridor torches, secret slab at z=" + WallZ + ", player at z=" + PlayerZ + ".");
+    }
+
+    /// <summary>The time row of the success ending: the words (right-to-left) and, separately, the digits M:SS (left-to-right),
+    /// so that the digits are never reversed. The controller fills the digits and hides the row when there is no real run.</summary>
+    static TextMeshProUGUI MakeTimeRow(Transform canvas, out TextMeshProUGUI label)
+    {
+        label = GameFlowKit.Text("TimeLabel", canvas, "זמן שנותר:", 66f, GameFlowKit.Gold, new Vector2(380f, 90f), new Vector2(120f, -70f), true, TextAlignmentOptions.Right);
+        var value = GameFlowKit.Text("Time", canvas, "3:34", 66f, GameFlowKit.Gold, new Vector2(240f, 90f), new Vector2(-150f, -70f), true, TextAlignmentOptions.Right);
+        value.isRightToLeftText = false;
+        value.textWrappingMode = TextWrappingModes.NoWrap;
+        label.textWrappingMode = TextWrappingModes.NoWrap;
+        return value;
+    }
+
+    [MenuItem("Tools/Basilisk/Flow/Fix) Endings: remove ice symbols + fix the time row")]
+    static void FixEndings()
+    {
+        if (!EditorUtility.DisplayDialog("Fix the ending scenes",
+            "Opens Ending_Success and Ending_Fail one after the other, deletes the ice-flake runes (RuneGold / RuneRed and their holders) and, in the success scene, replaces the time text with a separate label and a left-to-right M:SS value. Nothing else is changed. Continue?", "Fix", "Cancel")) return;
+        if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+        foreach (var path in new[] { SuccessPath, FailPath })
+        {
+            if (!File.Exists(path)) { Debug.LogWarning("[GameFlow Fix] missing: " + path); continue; }
+            var scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Single);
+            int removed = 0;
+            var doomed = new List<GameObject>();
+            foreach (var root in scene.GetRootGameObjects()) CollectRunes(root.transform, doomed);
+            foreach (var g in doomed) if (g != null) { Object.DestroyImmediate(g); removed++; }
+            Debug.Log("[GameFlow Fix] " + path + ": removed " + removed + " rune objects");
+            if (path == SuccessPath)
+            {
+                var ctl = Object.FindFirstObjectByType<EndingSceneController>();
+                Transform parent = null;
+                foreach (var t in Object.FindObjectsByType<TMP_Text>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                    if (t.gameObject.name == "Time" || t.gameObject.name == "TimeLabel") { parent = t.transform.parent; Object.DestroyImmediate(t.gameObject); }
+                if (parent != null && ctl != null)
+                {
+                    TextMeshProUGUI label;
+                    ctl.timeText = MakeTimeRow(parent, out label);
+                    ctl.timeLabel = label;
+                    EditorUtility.SetDirty(ctl);
+                    Debug.Log("[GameFlow Fix] time row rebuilt (label + left-to-right digits)");
+                }
+                else Debug.LogWarning("[GameFlow Fix] could not find the time text in " + path);
+            }
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+        }
+        AssetDatabase.SaveAssets();
+    }
+
+    static void CollectRunes(Transform t, List<GameObject> list)
+    {
+        if (t.name == "RuneGold" || t.name == "RuneRed" || t.name.EndsWith("_Runes")) { list.Add(t.gameObject); return; }
+        foreach (Transform c in t) CollectRunes(c, list);
     }
 
     // ================================================================ C2: endings
@@ -365,7 +461,7 @@ public static class GameFlowInstaller
         var world = new GameObject("World").transform;
 
         const float W = 8f, L = 14f, H = 6f, Op = 3.2f;
-        var hall = GameFlowBuild.Hall(world, "Hall", Vector3.zero, W, L, H, M, true, Op);
+        var hall = GameFlowBuild.Hall(world, "Hall", Vector3.zero, W, L, H, M, true, Op, false);   // no runes on the gate
         GameFlowBuild.Torches(hall, W, L, M, 3.5f, 7f, success ? 1.4f : 0.9f, success ? new Color(1f, 0.72f, 0.4f) : new Color(0.6f, 0.45f, 1f));
         var candles = GameFlowBuild.Candles(world, new Vector3(0f, 0f, -1f), success ? 12 : 14, 2.4f, M, 2.2f);
 
@@ -417,7 +513,8 @@ public static class GameFlowInstaller
                               : "לא הצלחתם למצוא את הדרך החוצה בזמן.\nשערי האגף האסור ננעלו.";
         GameFlowKit.Text("Title", canvas.transform, title, 120f, success ? GameFlowKit.Gold : new Color(0.8f, 0.7f, 1f), new Vector2(1100f, 170f), new Vector2(0f, 270f), true);
         GameFlowKit.Text("Body", canvas.transform, body, 58f, new Color(0.97f, 0.95f, 0.9f), new Vector2(1080f, 220f), new Vector2(0f, 90f));
-        var timeText = GameFlowKit.Text("Time", canvas.transform, "", 66f, GameFlowKit.Gold, new Vector2(1000f, 90f), new Vector2(0f, -70f), true);
+        TextMeshProUGUI timeLabel = null;
+        var timeText = success ? MakeTimeRow(canvas.transform, out timeLabel) : null;
         var again = GameFlowKit.MakeButton("NewGame", canvas.transform, "משחק חדש", new Vector2(480f, 120f), new Vector2(-270f, -250f), 62f);
         var menu = GameFlowKit.MakeButton("Menu", canvas.transform, "חזרה לתפריט הראשי", new Vector2(480f, 120f), new Vector2(270f, -250f), 50f);
         foreach (var b in new[] { again, menu }) { var bc = b.gameObject.AddComponent<BoxCollider>(); bc.size = new Vector3(480f, 120f, 20f); }
@@ -425,6 +522,7 @@ public static class GameFlowInstaller
         var ctl = world.gameObject.AddComponent<EndingSceneController>();
         ctl.success = success;
         ctl.timeText = timeText;
+        ctl.timeLabel = timeLabel;
         ctl.menuButton = menu;
         ctl.newGameButton = again;
         ctl.panelGroup = canvas.GetComponent<CanvasGroup>();

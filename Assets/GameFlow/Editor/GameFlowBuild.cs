@@ -48,7 +48,7 @@ public static class GameFlowBuild
     }
 
     /// <summary>A stone room. Floor top is y = 0, z runs from -l/2 to +l/2 around `center`. gate = an opening in the far (+z) wall with two sliding stone leaves.</summary>
-    public static HallInfo Hall(Transform parent, string name, Vector3 center, float w, float l, float h, Mats m, bool gate, float opening = 2.4f)
+    public static HallInfo Hall(Transform parent, string name, Vector3 center, float w, float l, float h, Mats m, bool gate, float opening = 2.4f, bool runes = true)
     {
         var info = new HallInfo { halfLen = l * 0.5f, opening = opening };
         var r = GameFlowKit.Empty(name, parent, center);
@@ -75,15 +75,16 @@ public static class GameFlowBuild
         GameFlowKit.Box("FrameR", r, new Vector3(opening / 2f + 0.25f, gh / 2f, l / 2f - 0.05f), new Vector3(0.5f, gh, 0.5f), m.marble);
         GameFlowKit.Box("FrameTop", r, new Vector3(0f, gh + 0.25f, l / 2f - 0.05f), new Vector3(opening + 1.5f, 0.5f, 0.5f), m.marble);
         // the two sliding stone leaves (closed position: each covers half of the opening)
-        info.leafL = Leaf("LeafL", r, new Vector3(-opening / 4f, gh / 2f, l / 2f - 0.2f), new Vector3(opening / 2f + 0.1f, gh, 0.2f), m);
-        info.leafR = Leaf("LeafR", r, new Vector3(opening / 4f, gh / 2f, l / 2f - 0.2f), new Vector3(opening / 2f + 0.1f, gh, 0.2f), m);
+        info.leafL = Leaf("LeafL", r, new Vector3(-opening / 4f, gh / 2f, l / 2f - 0.2f), new Vector3(opening / 2f + 0.1f, gh, 0.2f), m, runes);
+        info.leafR = Leaf("LeafR", r, new Vector3(opening / 4f, gh / 2f, l / 2f - 0.2f), new Vector3(opening / 2f + 0.1f, gh, 0.2f), m, runes);
         return info;
     }
 
-    static Transform Leaf(string name, Transform parent, Vector3 pos, Vector3 size, Mats m)
+    static Transform Leaf(string name, Transform parent, Vector3 pos, Vector3 size, Mats m, bool runes = true)
     {
         var leaf = GameFlowKit.Box(name, parent, pos, size, m.door, false);
         var t = leaf.transform;
+        if (!runes) return t;
         // rune on the face (the leaf is scaled, so the rune is parented to an unscaled holder)
         var holder = GameFlowKit.Empty(name + "_Runes", parent, pos);
         holder.SetParent(t, true);
@@ -127,16 +128,41 @@ public static class GameFlowBuild
         return l;
     }
 
-    /// <summary>Torches on both side walls of a hall, every `step` metres.</summary>
-    public static void Torches(HallInfo hall, float w, float l, Mats m, float step, float lightEvery, float intensity, Color lightColor)
+    /// <summary>Torches on both side walls of a hall, every `step` metres. Returns the torch roots from the near end to the far end (left, right, left, ...).</summary>
+    public static System.Collections.Generic.List<Transform> Torches(HallInfo hall, float w, float l, Mats m, float step, float lightEvery, float intensity, Color lightColor)
     {
+        var list = new System.Collections.Generic.List<Transform>();
         int i = 0;
         for (float z = -l / 2f + step * 0.6f; z < l / 2f - 0.5f; z += step, i++)
         {
             bool light = (i % Mathf.Max(1, Mathf.RoundToInt(lightEvery / step))) == 0;
             Torch(hall.root, new Vector3(-w / 2f + 0.12f, 2.5f, z), m, light ? intensity : 0f, lightColor);
+            list.Add(hall.root.GetChild(hall.root.childCount - 1));
             Torch(hall.root, new Vector3(w / 2f - 0.12f, 2.5f, z), m, 0f, lightColor);
+            list.Add(hall.root.GetChild(hall.root.childCount - 1));
         }
+        return list;
+    }
+
+    /// <summary>Pillars, ceiling ribs, carpet strip and moonlit windows, so that the walls are never bare. Pillars sit every `step` metres.</summary>
+    public static void Detail(HallInfo hall, float w, float l, float h, Mats m, float step, Material carpet, Material windowMat, Material shaftMat)
+    {
+        var r = hall.root;
+        for (float z = -l / 2f + step * 0.5f; z + step / 2f < l / 2f - 0.6f; z += step)
+        {
+            foreach (float sx in new[] { -1f, 1f })
+            {
+                GameFlowKit.Box("Pillar", r, new Vector3(sx * (w / 2f - 0.25f), h / 2f, z + step / 2f), new Vector3(0.5f, h, 0.5f), m.marble);
+                GameFlowKit.Box("PillarBase", r, new Vector3(sx * (w / 2f - 0.3f), 0.2f, z + step / 2f), new Vector3(0.7f, 0.4f, 0.7f), m.stoneEnd);
+                GameFlowKit.Box("PillarCap", r, new Vector3(sx * (w / 2f - 0.3f), h - 0.2f, z + step / 2f), new Vector3(0.7f, 0.4f, 0.7f), m.stoneEnd);
+                // a tall window between two pillars, with a soft shaft of moonlight
+                float wz = z;
+                GameFlowKit.Quad("Window", r, new Vector3(sx * (w / 2f - 0.01f), 2.9f, wz), new Vector3(0f, sx * 90f, 0f), new Vector2(1.1f, 2.4f), windowMat);
+                GameFlowKit.Quad("Shaft", r, new Vector3(sx * (w / 2f - 0.9f), 1.8f, wz), new Vector3(0f, sx * 90f, 0f), new Vector2(1.6f, 3.6f), shaftMat);
+            }
+            GameFlowKit.Box("Rib", r, new Vector3(0f, h - 0.18f, z + step / 2f), new Vector3(w, 0.36f, 0.45f), m.ceiling);
+        }
+        GameFlowKit.Quad("Carpet", r, new Vector3(0f, 0.012f, 0f), new Vector3(90f, 0f, 0f), new Vector2(1.6f, l), carpet);
     }
 
     /// <summary>Floating candles around `center` (they bob and flicker).</summary>
@@ -204,6 +230,62 @@ public static class GameFlowBuild
         imp.mipmapEnabled = false;
         imp.SaveAndReimport();
         return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+    }
+
+    /// <summary>The Deathly Hallows sign built from glowing gold LINES (no texture, no filled surface): an equilateral triangle, the circle
+    /// inside it (touching the three sides) and a vertical line from the apex to the middle of the base. The parent must lie flat
+    /// (rotated 90 degrees around X); everything between the lines stays see-through.</summary>
+    public static void HallowsSign(Transform parent, float R)
+    {
+        var core = GameFlowKit.Glow("GF_Open_HallowsLine", null, new Color(1f, 0.9f, 0.62f, 1f), true);
+        var halo = GameFlowKit.Glow("GF_Open_HallowsHalo", null, new Color(1f, 0.66f, 0.26f, 0.2f), true);
+        core.SetFloat("_Cull", 0f); halo.SetFloat("_Cull", 0f);
+        EditorUtility.SetDirty(core); EditorUtility.SetDirty(halo);
+        float k = Mathf.Sqrt(3f) / 2f;
+        var a = new Vector3(0f, R, 0f); var b = new Vector3(-R * k, -R * 0.5f, 0f); var c = new Vector3(R * k, -R * 0.5f, 0f);
+        var triangle = new[] { a, b, c };
+        var circle = new Vector3[72];
+        for (int i = 0; i < circle.Length; i++)
+        {
+            float ang = i * Mathf.PI * 2f / circle.Length;
+            circle[i] = new Vector3(Mathf.Cos(ang) * R * 0.5f, Mathf.Sin(ang) * R * 0.5f, 0f);   // the incircle: radius = R / 2, centre = centre of the triangle
+        }
+        var line = new[] { a, new Vector3(0f, -R * 0.5f, 0f) };
+        var haloRoot = GameFlowKit.Empty("Halo", parent, Vector3.zero);
+        var coreRoot = GameFlowKit.Empty("Lines", parent, new Vector3(0f, 0f, -0.002f));
+        DrawLine(haloRoot, "Triangle", triangle, true, halo, 0.18f);
+        DrawLine(haloRoot, "Circle", circle, true, halo, 0.18f);
+        DrawLine(haloRoot, "Line", line, false, halo, 0.18f);
+        DrawLine(coreRoot, "Triangle", triangle, true, core, 0.05f);
+        DrawLine(coreRoot, "Circle", circle, true, core, 0.05f);
+        DrawLine(coreRoot, "Line", line, false, core, 0.05f);
+    }
+
+    static void DrawLine(Transform parent, string name, Vector3[] pts, bool loop, Material mat, float width)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        var lr = go.AddComponent<LineRenderer>();
+        lr.useWorldSpace = false;
+        lr.loop = loop;
+        lr.positionCount = pts.Length;
+        lr.SetPositions(pts);
+        lr.widthMultiplier = width;
+        lr.numCornerVertices = 4;
+        lr.numCapVertices = 4;
+        lr.alignment = LineAlignment.TransformZ;
+        lr.textureMode = LineTextureMode.Stretch;
+        lr.sharedMaterial = mat;
+        lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        lr.receiveShadows = false;
+        lr.startColor = lr.endColor = Color.white;
+    }
+
+    static float SegDist(Vector2 p, Vector2 a, Vector2 b)
+    {
+        Vector2 ab = b - a;
+        float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / ab.sqrMagnitude);
+        return (p - (a + ab * t)).magnitude;
     }
 
     /// <summary>The XR rig, the interaction manager and the UI event system.</summary>

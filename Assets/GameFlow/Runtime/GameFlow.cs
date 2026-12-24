@@ -76,8 +76,6 @@ public class GameFlow : MonoBehaviour
     readonly HashSet<string> m_Done = new HashSet<string>();
     FadeOverlay m_Fade;
     bool m_RerunBootsOnLoad;
-    SnakeRoomController m_HookedRoom;
-    float m_NextLookup;
     bool m_TimerSubscribed;
     Coroutine m_PendingExit;
 
@@ -97,7 +95,6 @@ public class GameFlow : MonoBehaviour
     {
         SceneManager.sceneLoaded -= OnSceneLoaded;
         if (m_TimerSubscribed) SharedGameTimer.Expired -= OnTimerExpired;
-        UnhookRoom();
         if (Instance == this) Instance = null;
     }
 
@@ -137,12 +134,11 @@ public class GameFlow : MonoBehaviour
         if (next == null)
         {
             if (Config.winWhenListedRoomsDone) EndRun(GameResult.Success);
-            else Say("הדרך נפתחה!");                       // developer note: the full game ends only when the other room(s) are connected
+            // otherwise: nothing (the full game ends only when the other room(s) are connected; the room already told the player "הדרך נפתחה!")
         }
         else if (Application.CanStreamedLevelBeLoaded(next)) StartTransition(next, TransitionKind.Room);
         else
         {
-            Say("הדרך נפתחה!");
             Debug.Log("[GameFlow] The next room '" + next + "' is not in the Build Settings yet.");
         }
     }
@@ -202,13 +198,19 @@ public class GameFlow : MonoBehaviour
         m_Fade.StartFade(1f, Config.fadeSeconds);
         yield return new WaitForSecondsRealtime(Config.fadeSeconds + 0.05f);
 
-        UnhookRoom();
         RemoveHud();                                    // its leftovers must not follow us into the next scene
         m_RerunBootsOnLoad = kind == TransitionKind.Room;
         var op = SceneManager.LoadSceneAsync(scene, LoadSceneMode.Single);
         while (op != null && !op.isDone) yield return null;
         yield return null;
         yield return null;
+        if (kind == TransitionKind.Room)
+        {
+            // still black: let the room, the player and the re-started scripts settle before the fade-in
+            float waited = 0f;
+            while ((Camera.main == null || waited < 0.6f) && waited < 5f) { waited += Time.unscaledDeltaTime; yield return null; }
+            Debug.Log("[GameFlow] Room '" + scene + "' ready after " + waited.ToString("0.00") + " s of black; fading in.");
+        }
 
         if (kind != TransitionKind.Room)
         {
@@ -269,24 +271,7 @@ public class GameFlow : MonoBehaviour
             if (t != null && t.name == "HUD_Root" && t.parent == null) Destroy(t.gameObject);
     }
 
-    // ------------------------------------------------------------ the Basilisk room completes by itself
-    void Update()
-    {
-        if (!RunActive || m_HookedRoom != null || Time.unscaledTime < m_NextLookup) return;
-        m_NextLookup = Time.unscaledTime + 0.5f;
-        var room = SnakeRoomController.Current != null ? SnakeRoomController.Current : FindFirstObjectByType<SnakeRoomController>(FindObjectsInactive.Include);
-        if (room == null) return;
-        m_HookedRoom = room;
-        room.SpellLearned += OnBasiliskSolved;           // unhooked in UnhookRoom (scene change / destroy)
-    }
-
-    void OnBasiliskSolved() { CompleteRoom(m_HookedRoom != null ? m_HookedRoom.gameObject.scene.name : "SnakeRoom"); }
-
-    void UnhookRoom()
-    {
-        if (m_HookedRoom != null) m_HookedRoom.SpellLearned -= OnBasiliskSolved;
-        m_HookedRoom = null;
-    }
+    // The Basilisk room reports its own completion (SnakeRoomIceCrossing calls CompleteCurrentRoom when the player has crossed the ice).
 
     // ------------------------------------------------------------ fade overlay (follows the head, so it is comfortable in VR)
     class FadeOverlay : MonoBehaviour

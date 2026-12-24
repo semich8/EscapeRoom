@@ -27,7 +27,7 @@ public class SnakeRoomStage14 : MonoBehaviour
     [Tooltip("Metres to the side of the gate's centre (the gate opening is about 3 m wide, so the book never blocks it).")]
     public float bookSideOffset = 2.6f;
     [Tooltip("Metres the book is lifted (it was a little low).")]
-    public float bookRaise = 0.55f;
+    public float bookRaise = 0.73f;
     public bool bookLight = false;
     public Color bookLightColor = new Color(0.75f, 0.9f, 1f);
     public float bookLightIntensity = 2f;

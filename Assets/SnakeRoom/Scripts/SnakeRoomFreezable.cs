@@ -180,6 +180,7 @@ public class SnakeRoomFreezable : MonoBehaviour
     public void Freeze(Vector3 hitPoint)
     {
         if (IsFrozen) return;
+        if (!SnakeRoomGlaciusCaster.GlaciusLearned()) return;       // the mechanism itself refuses until the spell is learned
         IsFrozen = true;
         Bounds b = WaterBounds;
         // iceTopY is LOCAL (0 = the floor of the corridor, where this object stands). The room stands 100 m below the world's zero, so a world value of 0 put the ice

@@ -98,6 +98,14 @@ public class SnakeRoomGlaciusCaster : MonoBehaviour
         Debug.Log("[SnakeRoom 17] Water that Glacius can freeze: " + SnakeRoomFreezable.All.Count);
     }
 
+    /// <summary>Glacius works only after the player has really learned it (the spell is unlocked). Checked here AND in Freeze().</summary>
+    public static bool GlaciusLearned()
+    {
+        var wand = Wand.Instance;
+        var spell = wand != null ? wand.FindSpell("glacius") : null;
+        return spell != null && spell.Unlocked;
+    }
+
     void OnSpell(Spell spell)
     {
         if (spell != null && spell.Id == "glacius")
@@ -106,6 +114,7 @@ public class SnakeRoomGlaciusCaster : MonoBehaviour
 
     void Cast()
     {
+        if (!GlaciusLearned()) return;       // the test key 4 and every other route: not before the book was read
         if (!m_Wired) WireWater();
         Debug.Log("[SnakeRoom 17] cast glacius (water objects in the scene: " + SnakeRoomFreezable.All.Count + ")");
         if (!SnakeRoomUtil.GetAim(out var origin, out var dir))

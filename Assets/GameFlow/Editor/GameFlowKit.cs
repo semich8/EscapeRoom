@@ -306,25 +306,33 @@ public static class GameFlowKit
         AnimationUtility.SetEditorCurve(clip, EditorCurveBinding.FloatCurve(AnimationUtility.CalculateTransformPath(target, root), typeof(GameObject), "m_IsActive"), new AnimationCurve(keys.ToArray()));
     }
 
+    /// <summary>A clip built in memory. FinishClip writes it to Assets/GameFlow/Animation and checks that the curves really were saved.</summary>
     public static AnimationClip NewClip(string name)
     {
-        EnsureFolder(Dir + "/Animation");
-        string path = Dir + "/Animation/" + name + ".anim";
-        AssetDatabase.DeleteAsset(path);
-        var clip = new AnimationClip { frameRate = 30f };
-        AssetDatabase.CreateAsset(clip, path);
-        return clip;
+        return new AnimationClip { name = name, frameRate = 30f };
     }
 
     public static void FinishClip(AnimationClip clip, float length, string eventFunction)
     {
-        // make sure the clip lasts exactly `length` seconds
         if (!string.IsNullOrEmpty(eventFunction))
             AnimationUtility.SetAnimationEvents(clip, new[] { new AnimationEvent { time = length, functionName = eventFunction } });
         var s = AnimationUtility.GetAnimationClipSettings(clip);
+        s.startTime = 0f;
         s.stopTime = length;
         AnimationUtility.SetAnimationClipSettings(clip, s);
+        EnsureFolder(Dir + "/Animation");
+        string path = Dir + "/Animation/" + clip.name + ".anim";
+        AssetDatabase.DeleteAsset(path);
+        AssetDatabase.CreateAsset(clip, path);
         EditorUtility.SetDirty(clip);
+        AssetDatabase.SaveAssets();
+        AssetDatabase.ImportAsset(path);
+        var loaded = AssetDatabase.LoadAssetAtPath<AnimationClip>(path);
+        int curves = loaded != null ? AnimationUtility.GetCurveBindings(loaded).Length : -1;
+        int events = loaded != null ? AnimationUtility.GetAnimationEvents(loaded).Length : -1;
+        string msg = "[GameFlow] Clip " + path + ": " + curves + " curves, " + events + " events, length " + (loaded != null ? loaded.length.ToString("0.00") : "?") + " s";
+        if (curves <= 0) Debug.LogError(msg + "  <-- NO CURVES were saved (the clip is empty)");
+        else Debug.Log(msg);
     }
 
     /// <summary>Controller with an Idle state and a "Play" trigger that starts the clip (cutscene), or with the clip as the first state (autoPlay).</summary>

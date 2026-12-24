@@ -12,7 +12,8 @@ using UnityEngine.UI;
 public class EndingSceneController : MonoBehaviour
 {
     public bool success = true;
-    public TMP_Text timeText;
+    public TMP_Text timeText;            // the digits only (M:SS, left-to-right)
+    public TMP_Text timeLabel;           // the words "זמן שנותר:"
     public Button menuButton;
     public Button newGameButton;
     [Tooltip("The whole panel (text, time, buttons). It appears only after the ending's cinematic part.")]
@@ -43,11 +44,21 @@ public class EndingSceneController : MonoBehaviour
         }
         m_Click = GameFlowAudio.Make(parent, "Click", GameFlowAudio.Click(), false, 0.8f, false);
 
-        // a real remaining time after a real win; otherwise (scene opened directly in the editor) a sample value
-        float left = success && GameFlow.LastResult == GameResult.Success && GameFlow.LastTimeLeft >= 0f ? GameFlow.LastTimeLeft : 214f;
-        int secs = Mathf.CeilToInt(left);
+        // The remaining time is shown only after a real win (the real time left when the last room was completed).
+        // When this scene is opened on its own for development there is no real time, so the time row is hidden.
+        bool realTime = success && GameFlow.LastResult == GameResult.Success && GameFlow.LastTimeLeft >= 0f;
         if (timeText != null)
-            timeText.text = success ? "זמן שנותר: " + (secs / 60) + ":" + (secs % 60).ToString("00") : "";
+        {
+            timeText.gameObject.SetActive(realTime);
+            if (realTime)
+            {
+                int secs = Mathf.CeilToInt(GameFlow.LastTimeLeft);
+                timeText.isRightToLeftText = false;                 // digits always read left-to-right: M:SS
+                timeText.text = (secs / 60) + ":" + (secs % 60).ToString("00");
+            }
+        }
+        if (timeLabel != null) timeLabel.gameObject.SetActive(realTime);
+        Debug.Log("[Ending] time row " + (realTime ? "shown: " + GameFlow.LastTimeLeft.ToString("0.0") + " s left" : "hidden (no real run)"));
 
         if (menuButton != null) { menuButton.onClick.RemoveListener(OnMenu); menuButton.onClick.AddListener(OnMenu); }
         if (newGameButton != null) { newGameButton.onClick.RemoveListener(OnNewGame); newGameButton.onClick.AddListener(OnNewGame); }

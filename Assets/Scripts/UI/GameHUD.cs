@@ -47,12 +47,16 @@ public class GameHUD : MonoBehaviour
     [Header("Message tuning (easy to adjust)")]
     [Tooltip("The message panel is lifted by this many degrees (added to the pitch above, so an old scene value still works).")]
     [SerializeField] private float messageRaiseDegrees = 6f;
-    [Tooltip("Timed messages shorter than 4 s (short feedback) are shown for this fraction of their time.")]
-    [SerializeField] private float shortMessageScale = 0.65f;
-    [Tooltip("Timed messages of 4 to 8 s.")]
-    [SerializeField] private float normalMessageScale = 0.72f;
-    [Tooltip("Timed messages of 8 s or more (essential instructions) keep most of their time.")]
-    [SerializeField] private float longMessageScale = 0.9f;
+    [Header("Message duration (seconds)  -  reading time = base + perChar * text length; a message never lasts longer than it was asked to")]
+    [SerializeField] private float readBaseSeconds = 1.2f;
+    [SerializeField] private float readSecondsPerChar = 0.065f;
+    [Tooltip("Short feedback (asked for less than 4 s): shown between these two.")]
+    [SerializeField] private Vector2 shortFeedbackRange = new Vector2(1.5f, 2f);
+    [Tooltip("All other timed messages: reading time, but at least the first and at most the second (long essential instructions end up at about 4-6 s).")]
+    [SerializeField] private Vector2 normalRange = new Vector2(2.5f, 6f);
+    [Tooltip("Messages that wait for a button press close by themselves after reading time + this much, between these limits. The buttons still skip them at once.")]
+    [SerializeField] private float pressWaitExtraSeconds = 2f;
+    [SerializeField] private Vector2 pressWaitRange = new Vector2(4f, 8f);
     [SerializeField] private float messageWidth = 1.15f;
     [SerializeField] private float messageFontSize = 0.6f;
     [SerializeField] private float hintFontSize = 0.34f;
@@ -209,7 +213,13 @@ public class GameHUD : MonoBehaviour
         if (string.IsNullOrEmpty(text))
             return;
         if (seconds > 0f)
-            seconds = Mathf.Max(1.2f, seconds * (seconds < 4f ? shortMessageScale : seconds < 8f ? normalMessageScale : longMessageScale));
+        {
+            float read = readBaseSeconds + readSecondsPerChar * text.Length;
+            float eff = seconds < 4f
+                ? Mathf.Clamp(Mathf.Min(seconds * 0.7f, read), shortFeedbackRange.x, shortFeedbackRange.y)
+                : Mathf.Clamp(read, normalRange.x, normalRange.y);
+            seconds = Mathf.Min(eff, seconds);
+        }
         m_Messages.Enqueue(new Message { text = text, seconds = seconds, style = style });
         if (m_MessageRoutine == null)
             m_MessageRoutine = StartCoroutine(MessageLoop());
@@ -649,7 +659,7 @@ public class GameHUD : MonoBehaviour
                     var hint = accentColor;
                     hint.a = ready ? Mathf.Clamp01((shown - minSecondsBeforeDismiss) * 3f) * (0.65f + 0.3f * Mathf.Sin(shown * 3.5f)) : 0f;
                     m_Hint.color = hint;
-                    if ((ready && m_ContinuePressed) || shown >= maxSecondsOnScreen * normalMessageScale)
+                    if ((ready && m_ContinuePressed) || shown >= Mathf.Clamp(readBaseSeconds + readSecondsPerChar * message.text.Length + pressWaitExtraSeconds, pressWaitRange.x, pressWaitRange.y))
                         break;
                 }
                 else if (shown >= message.seconds || m_ContinuePressed)
