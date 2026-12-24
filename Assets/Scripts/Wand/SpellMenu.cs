@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 /// <summary>
 /// The radial spell menu around the wand's tip: one disc per slot on a ring (the first at the top, then
@@ -112,7 +113,23 @@ public class SpellMenu
     /// <summary>Called every frame while open with the right stick.</summary>
     public void Steer(Vector2 stick)
     {
-        if (stick.magnitude > Deadzone)
+        // Keyboard: Left / Right step one spell at a time (the stick maths below would otherwise snap
+        // sideways arrows to a fixed slot). Up / Down and the VR stick work as before.
+        var kb = Keyboard.current;
+        bool sideKeys = kb != null && (kb.leftArrowKey.isPressed || kb.rightArrowKey.isPressed)
+                        && !kb.upArrowKey.isPressed && !kb.downArrowKey.isPressed;
+        if (sideKeys)
+        {
+            int dir = kb.rightArrowKey.wasPressedThisFrame ? 1 : kb.leftArrowKey.wasPressedThisFrame ? -1 : 0;
+            if (dir != 0 && m_Slots.Count > 0)
+            {
+                int start = m_Highlight < 0 ? 0 : m_Highlight;
+                m_Highlight = (start + dir + m_Slots.Count) % m_Slots.Count;
+                Refresh();
+                m_Wand.OnMenuHighlight();
+            }
+        }
+        else if (stick.magnitude > Deadzone)
         {
             // 0° at the top, clockwise.
             float angle = Mathf.Atan2(stick.x, stick.y) * Mathf.Rad2Deg;

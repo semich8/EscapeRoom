@@ -247,7 +247,8 @@ public class Wand : MonoBehaviour
         Haptic(0.1f, 0.02f);
     }
 
-    internal int MenuSlotCount => Mathf.Max(menuSlots, m_Spells.Count);
+    // One wheel slot per spell, spaced evenly (no empty "?" places). menuSlots is kept only as a floor for a wand with no spells.
+    internal int MenuSlotCount => m_Spells.Count > 0 ? m_Spells.Count : menuSlots;
 
     /// <summary>Right stick; spells may use it while they are active (not while the menu is open).</summary>
     internal Vector2 Stick => m_InputEnabled && m_Stick != null ? m_Stick.ReadValue<Vector2>() : Vector2.zero;

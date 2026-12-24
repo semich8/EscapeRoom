@@ -18,7 +18,7 @@ public class SharedGameTimer : MonoBehaviour
 {
     // ------------------------------------------------------------ settings (easy to change)
     public const float DefaultDurationSeconds = 600f;   // 10 minutes
-    public const string TestAutoStartScene = "SnakeRoom"; // temporary: start by itself in this scene. Set "" to switch off.
+    public static string TestAutoStartScene = "SnakeRoom"; // temporary: start by itself in this scene. "" = off (GameFlow sets it to "" and starts the timer itself).
     const float WarnSeconds = 180f;                      // gold -> orange starts here
     const float DangerSeconds = 60f;                     // orange -> red ends here (last minute)
     const float PulseSeconds = 30f;                      // quiet visual pulse in the last 30 s (no sound at all)
@@ -62,6 +62,9 @@ public class SharedGameTimer : MonoBehaviour
     }
 
     // ------------------------------------------------------------ boot
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics() { Expired = null; Tick = null; Instance = null; TestAutoStartScene = "SnakeRoom"; }
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Boot() { Ensure(); }
 

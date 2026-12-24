@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5fc2797cab6bd1441b04149523651a31, type: 3}
+  m_Name: GameFlowConfig
+  m_EditorClassIdentifier: Assembly-CSharp::GameFlowConfig
+  openingScene: Opening
+  roomScenes:
+  - SnakeRoom
+  endingSuccessScene: Ending_Success
+  endingFailScene: Ending_Fail
+  winWhenListedRoomsDone: 0
+  roomCompleteDelay: 6
+  failDelay: 3.5
+  fadeSeconds: 1.2
+  timerSeconds: 0
