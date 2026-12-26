@@ -5,6 +5,7 @@ using UnityEngine;
 /// water channel and stands on the far side of it. (Freezing the water alone does nothing; reading the book alone does nothing.)
 /// It starts by itself with the game, fires once, and does not touch the corridor or the ice mechanics (it only reads them).
 /// On completion: the short story message "הדרך נפתחה!" and GameFlow.CompleteCurrentRoom() (which, for now, does NOT end the game).
+/// With the Salazar puzzle in the scene, the crossing only opens the puzzle; the puzzle calls GameFlow.CompleteCurrentRoom() when it is solved.
 /// </summary>
 public class SnakeRoomIceCrossing : MonoBehaviour
 {
@@ -60,6 +61,10 @@ public class SnakeRoomIceCrossing : MonoBehaviour
         Completed = true;
         if (GameHUD.Instance != null) GameHUD.Instance.ShowMessage(message, messageSeconds);
         Crossed?.Invoke();
-        GameFlow.CompleteCurrentRoom();
+        // The Salazar puzzle (behind the ice) is now the last step of the room: when it is part of the scene it finishes the room itself.
+        if (SalazarPuzzle.Present)
+            Debug.Log("[SnakeRoom] The ice was crossed: the room now waits for the Salazar puzzle (it completes the room).");
+        else
+            GameFlow.CompleteCurrentRoom();
     }
 }

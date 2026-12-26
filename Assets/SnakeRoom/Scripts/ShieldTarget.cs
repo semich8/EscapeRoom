@@ -48,6 +48,10 @@ public class ShieldTarget : SpellTarget
     [Tooltip("The line shown when the player let it go before reaching the pedestal.")]
     public string droppedMessage = "המגן חזר למקומו";
 
+    [Header("Final polish - the player may also take the carried shield in a hand (see SalazarShieldGrab)")]
+    [Tooltip("True while a hand holds the lifted shield (SalazarShieldGrab sets it). The wand then does not move the shield.")]
+    public bool gripHeld;
+
     bool m_Carried;
     float m_Hold = 3f;
     Vector3 m_CarryVelocity;
@@ -277,8 +281,30 @@ public class ShieldTarget : SpellTarget
         Say(liftedMessage, 4f);
     }
 
+    /// <summary>Final polish: the hand put the lifted shield into the pedestal's socket: it lands exactly like after the wand's carry.</summary>
+    public bool PlaceFromSocket()
+    {
+        if (!m_Carried || m_Flying || IsPlaced || placePoint == null)
+            return false;
+        m_Carried = false;
+        gripHeld = false;
+        StartCoroutine(Fly(0.35f));
+        return true;
+    }
+
+    /// <summary>Final polish: the hand let the shield go somewhere else: the wand carries it again from where it is.</summary>
+    public void GripReleased()
+    {
+        gripHeld = false;
+        if (m_Carried && SnakeRoomUtil.GetAim(out var origin, out _))
+            m_Hold = Mathf.Clamp(Vector3.Distance(origin, transform.position), holdRange.x, holdRange.y);
+        m_CarryVelocity = Vector3.zero;
+    }
+
     void CarryUpdate()
     {
+        if (gripHeld)
+            return;                         // the hand holds the shield
         if (!SnakeRoomUtil.GetAim(out var origin, out var dir) || placePoint == null)
             return;
         float dt = Time.deltaTime;
@@ -391,6 +417,7 @@ public class ShieldTarget : SpellTarget
     {
         StopAllCoroutines();
         m_Carried = false;
+        gripHeld = false;
         m_Flying = false;
         IsPlaced = false;
         IsAiming = false;

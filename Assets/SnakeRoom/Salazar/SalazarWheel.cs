@@ -1,0 +1,197 @@
+using UnityEngine;
+
+/// <summary>
+/// The great snake wheel of the exit mechanism: a real Rigidbody on a real HingeJoint, held with the GRIP and turned by hand.
+/// Locked (hinge limits +-0.5 degrees) until the key is in the socket; then it turns freely up to +-maxAngle. It keeps the angle where the hand
+/// let go, so the player can let go and take hold again without losing progress. A small torque pulls it towards the hand's angle while it is
+/// held (the grab itself never moves or rotates the wheel, so it cannot fight the joint's limits).
+/// While it turns: the gears turn, the emeralds light up one after the other, the exit door opens gradually, and it clicks every few degrees.
+/// </summary>
+public class SalazarWheel : SalazarItem
+{
+    public SalazarGlow[] gems;
+    public Transform[] gears;
+    public float[] gearRatio;
+    public SalazarExitDoor door;
+    public float doneAngle = 120f;
+    public float maxAngle = 135f;
+    public string lockedMessage = "הגלגל נעול. נראה שחסר מפתח בשקע שליד המזבח.";
+
+    public bool Unlocked { get; private set; }
+    public bool Done { get; private set; }
+    public event System.Action Completed;
+
+    HingeJoint m_Joint;
+    Vector3 m_AxisW, m_ZeroW;
+    Quaternion m_RestRot;
+    Quaternion[] m_GearRest;
+    float m_Want, m_HandPrev, m_Over, m_NextMsg, m_LastTick, m_DebugUntil;
+    bool m_HadHand;
+
+    public float Angle { get { return m_Joint != null ? m_Joint.angle : 0f; } }
+    public float Progress { get { return Mathf.Clamp01(Mathf.Abs(Angle) / doneAngle); } }
+
+    protected override void Awake()
+    {
+        base.Awake();
+        m_Joint = GetComponent<HingeJoint>();
+        m_AxisW = transform.TransformDirection(m_Joint.axis).normalized;
+        m_ZeroW = transform.up;
+        m_RestRot = transform.localRotation;
+        Body.useGravity = false;
+        Body.linearDamping = 1f;
+        Body.angularDamping = 5f;
+        Body.maxAngularVelocity = 6f;
+        SetLimits(0.5f);
+        if (gears != null)
+        {
+            m_GearRest = new Quaternion[gears.Length];
+            for (int i = 0; i < gears.Length; i++) if (gears[i] != null) m_GearRest[i] = gears[i].localRotation;
+        }
+    }
+
+    protected override bool MayReturnHome() { return false; }
+
+    void SetLimits(float lo, float hi)
+    {
+        m_Joint.limits = new JointLimits { min = lo, max = hi, bounciness = 0f, bounceMinVelocity = 0.2f, contactDistance = 0f };
+        m_Joint.useLimits = true;
+    }
+
+    void SetLimits(float degrees) { SetLimits(-degrees, degrees); }
+
+    public void Unlock()
+    {
+        if (Unlocked) return;
+        Unlocked = true;
+        SetLimits(maxAngle);
+        SalazarFx.Play(transform.position, SalazarFx.Clunk(), 1f);
+        Buzz(0.4f, 0.15f);
+    }
+
+    public void Lock()
+    {
+        if (!Unlocked || Done) return;
+        Unlocked = false;
+        SetLimits(0.5f);
+    }
+
+    protected override void OnGrabbed()
+    {
+        m_HadHand = false;
+        if (Unlocked || Done) return;
+        SalazarFx.Play(transform.position, SalazarFx.Denied(), 0.7f);
+        Buzz(0.25f, 0.1f);
+        if (Time.time >= m_NextMsg)
+        {
+            m_NextMsg = Time.time + 8f;
+            SnakeRoomUtil.Say(lockedMessage, 5f);
+        }
+    }
+
+    protected override void OnReleased() { m_HadHand = false; }
+
+    void FixedUpdate()
+    {
+        if (!Unlocked || Done) return;
+        bool have = false;
+        if (IsHeld && grab != null && grab.firstInteractorSelecting != null)
+        {
+            Transform hand = grab.firstInteractorSelecting.GetAttachTransform(grab);
+            if (hand != null)
+            {
+                Vector3 d = hand.position - transform.position;
+                d -= Vector3.Project(d, m_AxisW);
+                if (d.magnitude > 0.08f)
+                {
+                    float a = Vector3.SignedAngle(m_ZeroW, d, m_AxisW);
+                    if (!m_HadHand) { m_HadHand = true; m_HandPrev = a; m_Want = Angle; }
+                    m_Want = Mathf.Clamp(m_Want + Mathf.DeltaAngle(m_HandPrev, a), -maxAngle, maxAngle);
+                    m_HandPrev = a;
+                    have = true;
+                }
+            }
+        }
+        else if (Time.time < m_DebugUntil)
+        {
+            m_Want = Mathf.MoveTowards(m_Want, maxAngle, 60f * Time.fixedDeltaTime);
+            have = true;
+        }
+        if (!have) return;
+        float err = Mathf.DeltaAngle(Angle, m_Want) * Mathf.Deg2Rad;
+        float w = Vector3.Dot(Body.angularVelocity, m_AxisW);
+        Body.AddTorque(m_AxisW * (60f * err - 12f * w), ForceMode.Acceleration);
+    }
+
+    protected override void Update()
+    {
+        base.Update();
+        float a = Angle;
+        float p = Progress;
+        if (gems != null)
+            for (int i = 0; i < gems.Length; i++)
+                if (gems[i] != null) gems[i].Set(Unlocked ? Mathf.Clamp01(p * gems.Length - i) : 0f);
+        if (gears != null)
+            for (int i = 0; i < gears.Length; i++)
+                if (gears[i] != null)
+                {
+                    float r = gearRatio != null && i < gearRatio.Length ? gearRatio[i] : -1f;
+                    gears[i].localRotation = m_GearRest[i] * Quaternion.Euler(0f, 0f, a * r);
+                }
+        if (door != null && Unlocked) door.SetProgress(Mathf.Clamp01((p - 0.55f) / 0.45f));
+        if (Unlocked && !Done)
+        {
+            if (Mathf.Abs(a - m_LastTick) >= 12f)
+            {
+                m_LastTick = a;
+                SalazarFx.Play(transform.position, SalazarFx.Clack(), 0.6f);
+                if (IsHeld) Buzz(0.2f, 0.04f);
+            }
+            if (Mathf.Abs(a) >= doneAngle)
+            {
+                m_Over += Time.deltaTime;
+                if (m_Over >= 0.25f) Complete();
+            }
+            else m_Over = 0f;
+        }
+    }
+
+    void Complete()
+    {
+        Done = true;
+        float a = Mathf.Clamp(Angle, -maxAngle, maxAngle);
+        SetLimits(a - 1f, a + 1f);
+        SalazarFx.Play(transform.position, SalazarFx.Clunk(), 1f);
+        if (Wand.Instance != null) Wand.Instance.Sparkle(new Color(0.55f, 1f, 0.7f), 26);
+        Buzz(0.7f, 0.25f);
+        Debug.Log("[Salazar] The wheel was turned to " + a.ToString("0") + " degrees.");
+        Completed?.Invoke();
+    }
+
+    /// <summary>Back to the locked, unturned state (the room was reset).</summary>
+    public void ResetWheel()
+    {
+        Done = false;
+        Unlocked = false;
+        m_Over = 0f;
+        m_LastTick = 0f;
+        m_DebugUntil = 0f;
+        m_HadHand = false;
+        SetLimits(180f);                                   // free for a moment so the joint may go back to zero
+        if (Body != null) { Body.linearVelocity = Vector3.zero; Body.angularVelocity = Vector3.zero; }
+        transform.localRotation = m_RestRot;
+        if (Body != null) Body.rotation = transform.rotation;
+        SetLimits(0.5f);
+        SetGrabbable(true);
+        if (door != null) door.CloseNow();
+    }
+
+    /// <summary>Editor test: the wheel turns itself, driven by the same torque a hand would use.</summary>
+    public void DebugTurn()
+    {
+        if (!Unlocked) { Debug.Log("[Salazar] test: the wheel is still locked (put the key in the socket first)."); return; }
+        m_HadHand = false;
+        m_Want = Angle;
+        m_DebugUntil = Time.time + 6f;
+    }
+}

@@ -303,7 +303,7 @@ public class IntroCutsceneController : MonoBehaviour
                 pos = new Vector3(0f, 1.55f, Mathf.Lerp(wallZ, wallZ + 8f, u * u * 0.5f + u * 0.5f));
             }
             orb.position = pos;
-            float s = Smooth(Ramp(t, OrbAppear, OrbAppear + 0.6f)) * (1f - Smooth(Ramp(t, OrbGone - 0.7f, OrbGone)));
+            float s = Smooth(Ramp(t, OrbAppear, OrbAppear + 0.6f)) * (1f - Smooth(Ramp(t, OrbEnters + 0.25f, OrbGone)));
             orb.localScale = Vector3.one * Mathf.Max(0.001f, s * (1f + 0.07f * Mathf.Sin(t * 8f)));
         }
     }
