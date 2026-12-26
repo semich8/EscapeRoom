@@ -45,12 +45,12 @@ public class SnakeRoomQuests : MonoBehaviour
 
     [Header("The tasks (what the player is told to do)")]
     public string stepLumos = "האירו את החדר";
-    public string stepFire = "הדליקו את קערת האש כדי להסיח את דעתו של הבסיליסק";
-    public string stepFlames = "כבו את הלהבות סביב המגן";
-    public string stepShield = "העבירו את המגן אל המעמד";
-    public string stepAim = "מצאו דרך להביס את הבסיליסק";
-    public string stepBook = "גשו אל ספר הלחשים ליד שער היציאה וקראו בו";
-    public string stepExit = "צאו מחדר הסודות דרך השער הפתוח";
+    public string stepFire = "הסיחו את דעת הבסיליסק";
+    public string stepFlames = "כבו את הלהבות";
+    public string stepShield = "העבירו את המגן";
+    public string stepAim = "הביסו את הבסיליסק";
+    public string stepBook = "קחו את ספר הלחשים";
+    public string stepExit = "צאו דרך השער";
 
     [Header("Stage 13 - hints (the task no longer names the spell)")]
     [Tooltip("On = the texts above are forced to the stage-13 wording when the game starts (a scene may still hold the old, spell-naming texts).")]
@@ -178,9 +178,12 @@ public class SnakeRoomQuests : MonoBehaviour
         hintAfterSeconds = HintSeconds;       // a scene may hold an old value (60)
         aim2AfterSeconds = HintSeconds;
         stepLumos = "האירו את החדר";
-        stepFlames = "כבו את הלהבות סביב המגן";
-        stepShield = "העבירו את המגן אל המעמד";
-        stepAim = "מצאו דרך להביס את הבסיליסק";
+        stepFlames = "כבו את הלהבות";
+        stepShield = "העבירו את המגן";
+        stepAim = "הביסו את הבסיליסק";
+        stepFire = "הסיחו את דעת הבסיליסק";
+        stepBook = "קחו את ספר הלחשים";
+        stepExit = "צאו דרך השער";
         msgGreen = "המגן מוקף בלהבות!";
         msgLevi = "כנראה שצריך להעביר את המגן אל המעמד!";
     }
@@ -343,7 +346,7 @@ public class SnakeRoomQuests : MonoBehaviour
             if (fireBowl != null && fireBowl.IsLit && awake && !ending)
             {
                 if (m_LitAt < 0f) m_LitAt = Time.time;
-                if (!m_SaidGreen && flames != null && !flames.Extinguished && Time.time - m_LitAt >= greenHintDelay)
+                if (false && !m_SaidGreen && flames != null && !flames.Extinguished && Time.time - m_LitAt >= greenHintDelay)
                 {
                     m_SaidGreen = true;
                     Say(msgGreen, () => flames != null && !flames.Extinguished && basilisk.IsAwake && !basilisk.IsEnding && !room.IsDead);
@@ -352,7 +355,7 @@ public class SnakeRoomQuests : MonoBehaviour
             if (flames != null && flames.Extinguished && awake && !ending)
             {
                 if (m_OutAt < 0f && m_BowlSeen) m_OutAt = Time.time;      // stage 10: only once the snake is distracted again in this attempt
-                if (!m_SaidLevi && m_BowlSeen && m_OutAt >= 0f && shield != null && !shield.IsPlaced && Time.time - m_OutAt >= leviHintDelay)
+                if (false && !m_SaidLevi && m_BowlSeen && m_OutAt >= 0f && shield != null && !shield.IsPlaced && Time.time - m_OutAt >= leviHintDelay)
                 {
                     m_SaidLevi = true;
                     Say(msgLevi, () => flames != null && flames.Extinguished && shield != null && !shield.IsPlaced && basilisk.IsAwake && !basilisk.IsEnding && !room.IsDead);
@@ -362,8 +365,7 @@ public class SnakeRoomQuests : MonoBehaviour
         // the snake turned to stone (a fact about the room, also checked when the player is not "inside")
         if (stone && !m_SaidStone)
         {
-            m_SaidStone = true;
-            Say(msgStone);
+            m_SaidStone = true;       // V10.1: no message here any more. "We made it, the way out is open" was untrue: the way out stays closed until the cage is opened and the spell book is taken.
         }
 
         // ---- the tasks

@@ -36,11 +36,11 @@ public class SnakeRoomV10Runtime : MonoBehaviour
                 if (m.HasProperty("_SelfLight") && m.GetColor("_SelfLight").maxColorComponent > 0.5f) { m.SetFloat("_V10Applied", 1f); continue; }       // glowing parts (the eyes) stay as they are
                 if (metalDetail != null && m.HasProperty("_DetailNormal")) m.SetTexture("_DetailNormal", metalDetail);
                 m.SetFloat("_DetailMode", 1f);          // mesh UV: the shield turns, the detail turns with it
-                m.SetFloat("_DetailUVScale", 5f);
-                m.SetFloat("_DetailStrength", 0.6f);
-                m.SetFloat("_Smoothness", 0.68f);
+                m.SetFloat("_DetailUVScale", 3f);
+                m.SetFloat("_DetailStrength", 0.35f);
+                m.SetFloat("_Smoothness", 0.45f);
                 m.SetFloat("_Metallic", 0.85f);
-                m.SetFloat("_EnvStrength", 0.45f);
+                m.SetFloat("_EnvStrength", 0.3f);
                 m.SetFloat("_Cavity", 0.4f);
                 m.SetFloat("_V10Applied", 1f);
                 n++;

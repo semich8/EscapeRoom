@@ -28,22 +28,26 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _DetailNormal:
-        m_Texture: {fileID: 2800000, guid: 78025bcb56db40a4cab8e2e4f1a3343b, type: 3}
+        m_Texture: {fileID: 2800000, guid: f72730e1aa6c3954bb5c65a2a4008999, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MaskMap:
+        m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
     - _Ambient: 0.8
-    - _Cavity: 0.4
+    - _Cavity: 0.5
     - _DetailMode: 1
-    - _DetailStrength: 0.6
+    - _DetailStrength: 0.35
     - _DetailTiling: 1.6
-    - _DetailUVScale: 6
+    - _DetailUVScale: 3
     - _Diffuse: 0.2
-    - _EnvStrength: 0.45
-    - _Metallic: 0.85
-    - _Smoothness: 0.72
-    - _V10Applied: 1
+    - _EnvStrength: 0.3
+    - _Metallic: 0.8
+    - _Smoothness: 0.5
+    - _V10Applied: 2
     m_Colors:
     - _BaseColor: {r: 0.5, g: 0.32, b: 0.14, a: 1}
     - _Color: {r: 0.5, g: 0.32, b: 0.14, a: 1}

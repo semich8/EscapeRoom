@@ -15,13 +15,14 @@ Shader "SnakeRoom/FireLitPBR"
         [HideInInspector] _AlphaToMask ("Alpha to coverage (with the dithered fade)", Float) = 0
         [Header(V10 surface detail)]
         _DetailNormal ("Detail normal (RGB = normal, A = cavity)", 2D) = "bump" {}
-        _DetailMode ("Detail mode (0 = world planar, for walls and floors; 1 = mesh UV, for things that move)", Range(0, 1)) = 0
+        _DetailMode ("Detail mode (0 = world planar, 1 = mesh UV, 2 = matching scan set: colour + normal + mask, world planar)", Range(0, 2)) = 0
         _DetailTiling ("World mode: metres per tile", Float) = 1.6
         _DetailUVScale ("Mesh mode: tiles per UV", Float) = 4
         _DetailStrength ("Bump strength", Range(0, 2)) = 1
         _Smoothness ("Smoothness (soft highlights)", Range(0, 1)) = 0.3
         _Metallic ("Metallic (tints the highlights with the colour)", Range(0, 1)) = 0
         _EnvStrength ("Reflection strength", Range(0, 1)) = 0.15
+        _MaskMap ("Scan mask (R occlusion, G roughness), mode 2 only", 2D) = "white" {}
         _Cavity ("Cavity darkening", Range(0, 1)) = 0.6
         [HideInInspector] _V10Applied ("V10 marker", Float) = 0
     }
@@ -91,6 +92,8 @@ Shader "SnakeRoom/FireLitPBR"
             SAMPLER(sampler_BaseMap);
             TEXTURE2D(_DetailNormal);
             SAMPLER(sampler_DetailNormal);
+            TEXTURE2D(_MaskMap);
+            SAMPLER(sampler_MaskMap);
 
             #include "Assets/SnakeRoom/Shaders/SnakeRoomPBR.hlsl"
 
@@ -145,10 +148,10 @@ Shader "SnakeRoom/FireLitPBR"
                 clip(input.fade - 0.001);
                 alpha = saturate(input.fade * 1.25 - 0.125 + (BayerThreshold(input.positionCS.xy) - 0.5) * 0.25);
             #endif
-                half4 albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv) * _BaseColor;
                 float3 Ng = normalize(input.normalWS);
-                half cavity;
-                float3 N = SRDetailNormal(input.positionWS, Ng, input.uv, cavity);
+                half4 albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, SRAlbedoUV(input.positionWS, Ng, input.uv)) * _BaseColor;
+                half cavity, smoothV;
+                float3 N = SRDetailNormal(input.positionWS, Ng, input.uv, cavity, smoothV);
                 float3 V = normalize(_WorldSpaceCameraPos - input.positionWS);
 
                 half3 specTint = lerp(half3(0.07, 0.07, 0.07), saturate(albedo.rgb * 1.3), (half)_Metallic);
@@ -157,14 +160,14 @@ Shader "SnakeRoom/FireLitPBR"
                 half falloff, beam;
                 half3 wand = WandLight(input.positionWS, N, falloff, beam);
                 half3 fireSpec;
-                half3 fire = SRFireLightPBR(input.positionWS, (half3)N, (half3)V, (half)_Smoothness, specTint, fireSpec) * _Lit;
+                half3 fire = SRFireLightPBR(input.positionWS, (half3)N, (half3)V, smoothV, specTint, fireSpec) * _Lit;
                 fireSpec *= _Lit;
 
                 half3 R = (half3)reflect(-V, N);
                 half fres = (half)pow(1.0 - saturate(dot(N, V)), 4.0);
-                half3 env = SREnvColor(R) * lerp(specTint, half3(1, 1, 1), fres) * ((half)_EnvStrength * (half)_Smoothness) * cavity;
+                half3 env = SREnvColor(R) * lerp(specTint, half3(1, 1, 1), fres) * ((half)_EnvStrength * smoothV) * cavity;
 
-                half3 color = diffuseAlbedo * (input.lighting + wand * _Lit + fire + _SelfLight.rgb) * cavity + fireSpec + env * _Lit;
+                half3 color = diffuseAlbedo * (input.lighting + wand * _Lit + fire + SRCoolFill((half3)N) * _Lit + _SelfLight.rgb) * cavity + fireSpec + env * _Lit;
                 color = lerp(MixFog(color, input.fogFactor), color, saturate(beam * 2.0) * 0.6 * _Lit);
                 color += _WandLightColor.rgb * (falloff * 0.12 * (1.0 - ComputeFogIntensity(input.fogFactor)));
             #if !defined(_DITHER_FADE)

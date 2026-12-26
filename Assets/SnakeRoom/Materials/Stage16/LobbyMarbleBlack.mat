@@ -24,28 +24,32 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseMap:
-        m_Texture: {fileID: 2800000, guid: f8d90adae571ec4478bcac45b7e6f094, type: 3}
+        m_Texture: {fileID: 2800000, guid: f3899adc616d46f4897ad979f0227a62, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _DetailNormal:
-        m_Texture: {fileID: 2800000, guid: 4a93acfa61910584e98c8ac5c1b5a6a5, type: 3}
+        m_Texture: {fileID: 2800000, guid: 99714f30b23b97741a7e78f78f40c4a0, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MaskMap:
+        m_Texture: {fileID: 2800000, guid: 0cd57ef092619fd4c8a7cbd0c637d1e9, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
     - _Ambient: 0.5
-    - _Cavity: 0.6
-    - _DetailMode: 0
-    - _DetailStrength: 1
-    - _DetailTiling: 1.2
+    - _Cavity: 0.9
+    - _DetailMode: 2
+    - _DetailStrength: 0.9
+    - _DetailTiling: 2.4
     - _DetailUVScale: 5
     - _Diffuse: 0.7
-    - _EnvStrength: 0.2
+    - _EnvStrength: 0.06
     - _Metallic: 0
-    - _Smoothness: 0.42
-    - _V10Applied: 1
+    - _Smoothness: 0.45
+    - _V10Applied: 2
     m_Colors:
-    - _BaseColor: {r: 2.2, g: 2.2, b: 2.4, a: 1}
+    - _BaseColor: {r: 1.6, g: 1.6, b: 1.6, a: 1}
     - _Color: {r: 1, g: 1, b: 1, a: 1}
     - _LightDir: {r: 0.35, g: 0.8, b: 0.45, a: 0}
   m_BuildTextureStacks: []

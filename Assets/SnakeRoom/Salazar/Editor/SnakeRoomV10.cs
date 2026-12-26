@@ -26,6 +26,13 @@ public static class SnakeRoomV10
     const string FireLitPBR = "SnakeRoom/FireLitPBR", BakedPBR = "SnakeRoom/BakedPBR", FireLit = "SnakeRoom/FireLit", Baked = "SnakeRoom/Baked";
     const string TrimName = "V10_Trim";
     const string PropsName = "V10_Props";
+    const string ScanDir = Root + "/Textures/Scan";
+    const string ScanBackupFile = BackupDir + "/scan_backup.txt";
+    const float Marker = 2f;                      // V10.1 marker (V10 wrote 1: such a material is re-configured once)
+    static Texture2D scanAshlarA, scanAshlarN, scanAshlarM, scanDressA, scanDressN, scanDressM, scanWoodN, scanMetalN;
+    static bool scanReady;
+    static HashSet<string> scanSaved;
+    static StringBuilder scanBackupSb;
     const string CandleDir = Root + "/CC0/brass_candleholders";
     static readonly string[] MaterialFolders = { "Assets/SnakeRoom/Materials", "Assets/SnakeRoom/Salazar/Generated", "Assets/GameFlow" };
 
@@ -63,6 +70,24 @@ public static class SnakeRoomV10
             }
             AssetDatabase.DeleteAsset(BackupFile);
             if (File.Exists(BackupFile)) File.Delete(BackupFile);
+        }
+        if (File.Exists(ScanBackupFile))
+        {
+            foreach (var line in File.ReadAllLines(ScanBackupFile))
+            {
+                var parts = line.Split('|');
+                if (parts.Length < 3) continue;
+                var m = AssetDatabase.LoadAssetAtPath<Material>(parts[0]);
+                if (m == null) continue;
+                if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", string.IsNullOrEmpty(parts[1]) ? null : AssetDatabase.LoadAssetAtPath<Texture2D>(parts[1]));
+                var c = parts[2].Split(',');
+                if (c.Length == 4 && m.HasProperty("_BaseColor"))
+                    m.SetColor("_BaseColor", new Color(float.Parse(c[0], System.Globalization.CultureInfo.InvariantCulture), float.Parse(c[1], System.Globalization.CultureInfo.InvariantCulture),
+                                                       float.Parse(c[2], System.Globalization.CultureInfo.InvariantCulture), float.Parse(c[3], System.Globalization.CultureInfo.InvariantCulture)));
+                EditorUtility.SetDirty(m);
+            }
+            AssetDatabase.DeleteAsset(ScanBackupFile);
+            if (File.Exists(ScanBackupFile)) File.Delete(ScanBackupFile);
         }
         var scene = SceneManagerActive();
         int trims = RemoveTrims(scene);
@@ -115,6 +140,9 @@ public static class SnakeRoomV10
         var shFire = Shader.Find(FireLitPBR);
         var shBaked = Shader.Find(BakedPBR);
         var known = LoadBackupPaths();
+        scanReady = LoadScanTextures();
+        scanSaved = LoadScanSaved();
+        scanBackupSb = new StringBuilder();
         var sb = new StringBuilder();
         int upgraded = 0, already = 0, skipped = 0, other = 0, stone = 0, wood = 0, metal = 0;
         foreach (var guid in AssetDatabase.FindAssets("t:Material", ExistingFolders()))
@@ -124,12 +152,16 @@ public static class SnakeRoomV10
             if (m == null || m.shader == null) continue;
             string sn = m.shader.name;
             bool isFire = sn == FireLit, isBaked = sn == Baked;
-            if (sn == FireLitPBR || sn == BakedPBR) { already++; continue; }
-            if (!isFire && !isBaked) { other++; continue; }
+            bool isPbr = sn == FireLitPBR || sn == BakedPBR;
+            if (isPbr && m.HasProperty("_V10Applied") && m.GetFloat("_V10Applied") >= Marker - 0.5f) { already++; continue; }
+            if (!isPbr && !isFire && !isBaked) { other++; continue; }
             Cls c = Classify(m.name);
-            if (c == Cls.Skip) { skipped++; continue; }
-            if (!known.Contains(path)) { sb.Append(path).Append('|').Append(sn).Append('\n'); known.Add(path); }
-            m.shader = isFire ? shFire : shBaked;
+            if (c == Cls.Skip) { if (isPbr) already++; else skipped++; continue; }
+            if (!isPbr)
+            {
+                if (!known.Contains(path)) { sb.Append(path).Append('|').Append(sn).Append('\n'); known.Add(path); }
+                m.shader = isFire ? shFire : shBaked;
+            }
             Configure(m, c, stoneN, woodN, metalN, flagN);
             EditorUtility.SetDirty(m);
             upgraded++;
@@ -140,6 +172,7 @@ public static class SnakeRoomV10
             EnsureFolder(BackupDir);
             File.AppendAllText(BackupFile, sb.ToString());
         }
+        if (scanBackupSb.Length > 0) { EnsureFolder(BackupDir); File.AppendAllText(ScanBackupFile, scanBackupSb.ToString()); }
         AssetDatabase.SaveAssets();
         EnsureKeepMaterials();
         int trims = BuildTrims(scene);
@@ -159,7 +192,7 @@ public static class SnakeRoomV10
         if (room == null) return;
         var rt = room.GetComponent<SnakeRoomV10Runtime>();
         if (rt == null) rt = room.gameObject.AddComponent<SnakeRoomV10Runtime>();
-        rt.metalDetail = metalN;
+        rt.metalDetail = (scanReady && scanMetalN != null) ? scanMetalN : metalN;
         EditorUtility.SetDirty(rt);
         var decor = room.GetComponentInChildren<SnakeRoomShieldDecor>(true);
         if (decor != null && (decor.litShader == null || decor.litShader.name == FireLit))
@@ -203,7 +236,7 @@ public static class SnakeRoomV10
     // names that must never get surface detail: lights, fire, water, ice, glass, crystals, eyes, cloth, effects
     static readonly string[] SkipWords = { "flame", "fire", "glow", "halo", "beam", "mote", "haze", "shaft", "ember", "steam", "hint", "ice", "water", "moon", "window", "screen", "sun", "spill", "pool", "dawn",
         "backdrop", "void", "fog", "crystal", "gem", "eye", "black", "rune", "coal", "carpet", "wax", "banner", "candle", "book", "teddy", "pastel", "cream", "red", "pink", "hallows", "overlay",
-        "puddle", "snake", "scale", "skin", "statue", "bone", "cover", "emerald", "lockcrystal" };
+        "puddle", "chess", "snake", "scale", "skin", "statue", "bone", "cover", "emerald", "lockcrystal" };
     static readonly string[] MetalWords = { "metal", "iron", "bronze", "gold", "brass", "silver", "ring", "gate", "bowl", "frame", "serpent" };
     static readonly string[] WoodWords = { "oak", "wood", "shelf", "door", "torchwood" };
     static readonly string[] StoneWords = { "stone", "wall", "pillar", "floor", "ceiling", "marble", "slab", "block" };
@@ -221,28 +254,86 @@ public static class SnakeRoomV10
     static void Configure(Material m, Cls c, Texture2D stoneN, Texture2D woodN, Texture2D metalN, Texture2D flagN)
     {
         string n = m.name.ToLowerInvariant();
+        if (scanReady)
+        {
+            if (c == Cls.Stone) { ConfigureScanStone(m, n); return; }
+            // wood and metal keep their own colour; the detail is a REAL scan (fine grained wood, hammered metal) instead of invented noise, and the highlights are soft
+            bool wood = c == Cls.Wood;
+            Set(m, "_DetailNormal", wood ? scanWoodN : scanMetalN);
+            SetF(m, "_DetailMode", 1f); SetF(m, "_DetailUVScale", wood ? 2f : 3f); SetF(m, "_DetailStrength", wood ? 0.45f : 0.35f);
+            SetF(m, "_Smoothness", wood ? 0.28f : ((n.Contains("gold") || n.Contains("bronze") || n.Contains("brass")) ? 0.5f : 0.42f));
+            SetF(m, "_Metallic", wood ? 0f : 0.8f); SetF(m, "_EnvStrength", wood ? 0.06f : 0.3f); SetF(m, "_Cavity", 0.5f);
+            SetF(m, "_V10Applied", Marker);
+            return;
+        }
         bool floor = n.Contains("floor") || n.Contains("marble");
-        bool movingStone = false;
         Texture2D tex; float smooth, metallic, env, strength, cavity, mode, tiling = 1.6f, uvScale = 5f;
         switch (c)
         {
             case Cls.Stone:
-                tex = floor ? flagN : stoneN; smooth = floor ? 0.42f : 0.22f; metallic = 0f; env = floor ? 0.2f : 0.1f; strength = 1.0f; cavity = 0.6f;
-                mode = 0f; tiling = floor ? 1.2f : 1.6f;                         // world planar: walls, floors and ceilings never stretch; they never move either
+                tex = floor ? flagN : stoneN; smooth = 0.2f; metallic = 0f; env = 0.08f; strength = 0.35f; cavity = 0.5f; mode = 0f; tiling = floor ? 1.2f : 1.6f;
                 break;
             case Cls.Wood:
-                tex = woodN; smooth = 0.3f; metallic = 0f; env = 0.1f; strength = 0.8f; cavity = 0.5f; mode = 1f; uvScale = 3f;
+                tex = woodN; smooth = 0.25f; metallic = 0f; env = 0.06f; strength = 0.4f; cavity = 0.5f; mode = 1f; uvScale = 3f;
                 break;
             default:
-                tex = metalN; smooth = (n.Contains("gold") || n.Contains("bronze") || n.Contains("brass")) ? 0.72f : 0.6f; metallic = 0.85f; env = 0.45f; strength = 0.6f; cavity = 0.4f; mode = 1f; uvScale = 6f;
+                tex = metalN; smooth = 0.45f; metallic = 0.8f; env = 0.3f; strength = 0.35f; cavity = 0.4f; mode = 1f; uvScale = 6f;
                 break;
         }
-        if (movingStone) mode = 1f;
         Set(m, "_DetailNormal", tex);
         SetF(m, "_DetailMode", mode); SetF(m, "_DetailTiling", tiling); SetF(m, "_DetailUVScale", uvScale); SetF(m, "_DetailStrength", strength);
         SetF(m, "_Smoothness", smooth); SetF(m, "_Metallic", metallic); SetF(m, "_EnvStrength", env); SetF(m, "_Cavity", cavity);
-        SetF(m, "_V10Applied", 1f);
+        SetF(m, "_V10Applied", Marker);
     }
+
+    /// <summary>Stone: a matching scan set (colour + normal + occlusion/roughness, all from the same stone, all projected the same way). Pillars, columns and marble get the carved "dressed" stone, the rest the ashlar wall.</summary>
+    static void ConfigureScanStone(Material m, string n)
+    {
+        bool dressed = n.Contains("pillar") || n.Contains("column") || n.Contains("marble") || n.Contains("slab");
+        SaveScanBackup(m);
+        if (m.HasProperty("_BaseMap")) { m.SetTexture("_BaseMap", dressed ? scanDressA : scanAshlarA); m.SetTextureScale("_BaseMap", Vector2.one); m.SetTextureOffset("_BaseMap", Vector2.zero); }
+        if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", dressed ? new Color(1.6f, 1.6f, 1.6f, 1f) : new Color(1.5f, 1.5f, 1.5f, 1f));
+        Set(m, "_DetailNormal", dressed ? scanDressN : scanAshlarN);
+        Set(m, "_MaskMap", dressed ? scanDressM : scanAshlarM);
+        SetF(m, "_DetailMode", 2f); SetF(m, "_DetailTiling", dressed ? 2.4f : 6f); SetF(m, "_DetailStrength", 0.9f);
+        SetF(m, "_Smoothness", 0.45f); SetF(m, "_Metallic", 0f); SetF(m, "_EnvStrength", 0.06f); SetF(m, "_Cavity", 0.9f);
+        SetF(m, "_V10Applied", Marker);
+    }
+
+    static void SaveScanBackup(Material m)
+    {
+        string path = AssetDatabase.GetAssetPath(m);
+        if (string.IsNullOrEmpty(path) || scanSaved.Contains(path) || !m.HasProperty("_BaseMap")) return;
+        var t = m.GetTexture("_BaseMap");
+        string tp = t != null ? AssetDatabase.GetAssetPath(t) : "";
+        Color col = m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor") : Color.white;
+        scanBackupSb.Append(path).Append('|').Append(tp).Append('|').Append(col.r.ToString("R", System.Globalization.CultureInfo.InvariantCulture)).Append(',').Append(col.g.ToString("R", System.Globalization.CultureInfo.InvariantCulture)).Append(',')
+                    .Append(col.b.ToString("R", System.Globalization.CultureInfo.InvariantCulture)).Append(',').Append(col.a.ToString("R", System.Globalization.CultureInfo.InvariantCulture)).Append('\n');
+        scanSaved.Add(path);
+    }
+
+    static HashSet<string> LoadScanSaved()
+    {
+        var set = new HashSet<string>();
+        if (File.Exists(ScanBackupFile))
+            foreach (var line in File.ReadAllLines(ScanBackupFile)) { int bar = line.IndexOf('|'); if (bar > 0) set.Add(line.Substring(0, bar)); }
+        return set;
+    }
+
+    static readonly string[] ScanFiles = { "v10_ashlar_a.jpg", "v10_ashlar_n.png", "v10_ashlar_m.png", "v10_dressed_a.jpg", "v10_dressed_n.png", "v10_dressed_m.png", "v10_scan_wood_n.png", "v10_scan_metal_n.png" };
+
+    /// <summary>Imports the CC0 scan-based textures (copied from the reference project, reduced to 2048 / 1024) with the right settings: colour = sRGB, everything else = data (not colour), ASTC 6x6 on Android.</summary>
+    static bool LoadScanTextures()
+    {
+        foreach (var f in ScanFiles) if (!File.Exists(Path.Combine(Directory.GetCurrentDirectory(), ScanDir + "/" + f))) { Debug.LogWarning(Tag + " Scan texture missing: " + f + " (stone/wood/metal keep the simple detail)."); return false; }
+        foreach (var f in ScanFiles) ImportTex(ScanDir + "/" + f, !f.EndsWith("_a.jpg"), f.StartsWith("v10_scan") ? 1024 : 2048);
+        scanAshlarA = Load("v10_ashlar_a.jpg"); scanAshlarN = Load("v10_ashlar_n.png"); scanAshlarM = Load("v10_ashlar_m.png");
+        scanDressA = Load("v10_dressed_a.jpg"); scanDressN = Load("v10_dressed_n.png"); scanDressM = Load("v10_dressed_m.png");
+        scanWoodN = Load("v10_scan_wood_n.png"); scanMetalN = Load("v10_scan_metal_n.png");
+        return scanAshlarA != null && scanAshlarN != null && scanAshlarM != null && scanDressA != null && scanDressN != null && scanDressM != null && scanWoodN != null && scanMetalN != null;
+    }
+
+    static Texture2D Load(string f) { return AssetDatabase.LoadAssetAtPath<Texture2D>(ScanDir + "/" + f); }
 
     static void Set(Material m, string prop, Texture2D t) { if (m.HasProperty(prop)) m.SetTexture(prop, t); }
     static void SetF(Material m, string prop, float v) { if (m.HasProperty(prop)) m.SetFloat(prop, v); }
@@ -356,18 +447,19 @@ public static class SnakeRoomV10
 
     // ------------------------------------------------------------------ CC0 candelabra (Poly Haven, public domain)
 
-    static void ImportTex(string path, bool normal)
+    static void ImportTex(string path, bool data, int maxSize)
     {
         var ti = AssetImporter.GetAtPath(path) as TextureImporter;
         if (ti == null) return;
         bool changed = false;
-        var want = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
-        if (ti.textureType != want) { ti.textureType = want; changed = true; }
-        if (ti.maxTextureSize != 1024) { ti.maxTextureSize = 1024; changed = true; }
+        if (ti.textureType != TextureImporterType.Default) { ti.textureType = TextureImporterType.Default; changed = true; }      // NOT "Normal map": the shaders read the red/green channels directly
+        if (ti.sRGBTexture == data) { ti.sRGBTexture = !data; changed = true; }
+        if (!ti.mipmapEnabled) { ti.mipmapEnabled = true; changed = true; }
+        if (ti.maxTextureSize != maxSize) { ti.maxTextureSize = maxSize; changed = true; }
         var android = ti.GetPlatformTextureSettings("Android");
-        if (!android.overridden || android.format != TextureImporterFormat.ASTC_6x6)
+        if (!android.overridden || android.format != TextureImporterFormat.ASTC_6x6 || android.maxTextureSize != maxSize)
         {
-            android.overridden = true; android.maxTextureSize = 1024; android.format = TextureImporterFormat.ASTC_6x6;
+            android.overridden = true; android.maxTextureSize = maxSize; android.format = TextureImporterFormat.ASTC_6x6;
             ti.SetPlatformTextureSettings(android); changed = true;
         }
         if (changed) ti.SaveAndReimport();
@@ -386,8 +478,8 @@ public static class SnakeRoomV10
         SnakeRoomController room = null;
         foreach (var root in scene.GetRootGameObjects()) { room = root.GetComponentInChildren<SnakeRoomController>(true); if (room != null) break; }
         if (room == null) return 0;
-        foreach (var f in new[] { "02_a", "03_a", "candles_a" }) ImportTex(CandleDir + "/brass_candleholders_" + f + ".png", false);
-        foreach (var f in new[] { "02_n", "03_n", "candles_n" }) ImportTex(CandleDir + "/brass_candleholders_" + f + ".png", true);
+        foreach (var f in new[] { "02_a", "03_a", "candles_a" }) ImportTex(CandleDir + "/brass_candleholders_" + f + ".png", false, 1024);
+        foreach (var f in new[] { "02_n", "03_n", "candles_n" }) ImportTex(CandleDir + "/brass_candleholders_" + f + ".png", true, 1024);
         var group = new GameObject(PropsName).transform;
         group.SetParent(room.transform, false);
         var spots = new[] { new Vector3(-6.7f, 0f, 6.7f), new Vector3(6.7f, 0f, 6.7f) };
@@ -441,10 +533,10 @@ public static class SnakeRoomV10
         if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", a);
         if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", Color.white);
         Set(m, "_DetailNormal", nm);
-        SetF(m, "_DetailMode", 1f); SetF(m, "_DetailUVScale", 1f); SetF(m, "_DetailStrength", 1f);
+        SetF(m, "_DetailMode", 1f); SetF(m, "_DetailUVScale", 1f); SetF(m, "_DetailStrength", 0.8f);
         bool wax = key == "candles";
-        SetF(m, "_Smoothness", wax ? 0.3f : 0.65f); SetF(m, "_Metallic", wax ? 0f : 0.85f); SetF(m, "_EnvStrength", wax ? 0.05f : 0.45f); SetF(m, "_Cavity", 0.4f);
-        SetF(m, "_V10Applied", 1f);
+        SetF(m, "_Smoothness", wax ? 0.25f : 0.5f); SetF(m, "_Metallic", wax ? 0f : 0.85f); SetF(m, "_EnvStrength", wax ? 0.05f : 0.45f); SetF(m, "_Cavity", 0.4f);
+        SetF(m, "_V10Applied", Marker);
         AssetDatabase.CreateAsset(m, path);
         return AssetDatabase.LoadAssetAtPath<Material>(path);
     }
@@ -459,7 +551,11 @@ public static class SnakeRoomV10
     {
         const string path = Root + "/V10_TrimStone.mat";
         var existing = AssetDatabase.LoadAssetAtPath<Material>(path);
-        if (existing != null) return existing;
+        if (existing != null)
+        {
+            if (scanReady && existing.HasProperty("_V10Applied") && existing.GetFloat("_V10Applied") < Marker - 0.5f) { ConfigureScanStone(existing, "pillar"); EditorUtility.SetDirty(existing); }
+            return existing;
+        }
         Material src = AssetDatabase.LoadAssetAtPath<Material>("Assets/SnakeRoom/Materials/Stage6b_Stone.mat");
         if (src == null) src = AssetDatabase.LoadAssetAtPath<Material>("Assets/SnakeRoom/Materials/Stage6_Wall.mat");
         if (src == null) return null;
@@ -472,6 +568,7 @@ public static class SnakeRoomV10
             SetF(m, "_EnvStrength", 0.1f); SetF(m, "_Cavity", 0.6f); SetF(m, "_V10Applied", 1f);
         }
         if (m.HasProperty("_BaseColor")) { var col = m.GetColor("_BaseColor"); m.SetColor("_BaseColor", new Color(col.r * 0.9f, col.g * 0.9f, col.b * 0.9f, 1f)); }
+        if (scanReady && m.shader != null && m.shader.name == FireLitPBR) ConfigureScanStone(m, "pillar");
         AssetDatabase.CreateAsset(m, path);
         return AssetDatabase.LoadAssetAtPath<Material>(path);
     }

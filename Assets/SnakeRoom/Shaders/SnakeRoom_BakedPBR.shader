@@ -13,13 +13,14 @@ Shader "SnakeRoom/BakedPBR"
         _LightDir ("Fixed light direction (world)", Vector) = (0.35, 0.8, 0.45, 0)
         [Header(V10 surface detail)]
         _DetailNormal ("Detail normal (RGB = normal, A = cavity)", 2D) = "bump" {}
-        _DetailMode ("Detail mode (0 = world planar, for walls and floors; 1 = mesh UV, for things that move)", Range(0, 1)) = 0
+        _DetailMode ("Detail mode (0 = world planar, 1 = mesh UV, 2 = matching scan set: colour + normal + mask, world planar)", Range(0, 2)) = 0
         _DetailTiling ("World mode: metres per tile", Float) = 1.6
         _DetailUVScale ("Mesh mode: tiles per UV", Float) = 4
         _DetailStrength ("Bump strength", Range(0, 2)) = 1
         _Smoothness ("Smoothness (soft highlights)", Range(0, 1)) = 0.3
         _Metallic ("Metallic (tints the highlights with the colour)", Range(0, 1)) = 0
         _EnvStrength ("Reflection strength", Range(0, 1)) = 0.15
+        _MaskMap ("Scan mask (R occlusion, G roughness), mode 2 only", 2D) = "white" {}
         _Cavity ("Cavity darkening", Range(0, 1)) = 0.6
         [HideInInspector] _V10Applied ("V10 marker", Float) = 0
     }
@@ -41,6 +42,8 @@ Shader "SnakeRoom/BakedPBR"
             SAMPLER(sampler_BaseMap);
             TEXTURE2D(_DetailNormal);
             SAMPLER(sampler_DetailNormal);
+            TEXTURE2D(_MaskMap);
+            SAMPLER(sampler_MaskMap);
             CBUFFER_START(UnityPerMaterial)
                 float4 _BaseMap_ST;
                 half4 _BaseColor;
@@ -75,21 +78,22 @@ Shader "SnakeRoom/BakedPBR"
 
             half4 frag(Varyings i) : SV_Target
             {
-                half4 t = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv);
                 float3 Ng = normalize(i.normalWS);
-                half cavity;
-                float3 N = SRDetailNormal(i.positionWS, Ng, i.uv, cavity);
+                half4 t = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, SRAlbedoUV(i.positionWS, Ng, i.uv));
+                half cavity, smoothV;
+                float3 N = SRDetailNormal(i.positionWS, Ng, i.uv, cavity, smoothV);
                 float3 V = normalize(_WorldSpaceCameraPos - i.positionWS);
                 float3 Ldir = normalize(_LightDir.xyz);
                 half nl = (half)saturate(dot(N, Ldir));
                 half3 specTint = lerp(half3(0.07, 0.07, 0.07), saturate(t.rgb * _BaseColor.rgb * 1.3), (half)_Metallic);
                 half3 diffuseAlbedo = t.rgb * _BaseColor.rgb * (1.0 - 0.85 * (half)_Metallic);
                 half3 c = diffuseAlbedo * (_Ambient + _Diffuse * nl) * cavity;
-                float expo = lerp(6.0, 200.0, _Smoothness * _Smoothness);
+                float expo = lerp(6.0, 64.0, smoothV * smoothV);
                 float3 H = normalize(Ldir + V);
-                c += specTint * (half)(pow(saturate(dot(N, H)), expo) * (expo + 8.0) * 0.045 * saturate(dot(N, Ldir) * 4.0)) * _Diffuse;
+                c += specTint * (half)(min(pow(saturate(dot(N, H)), expo) * (expo + 8.0) * 0.03, 1.5) * saturate(dot(N, Ldir) * 4.0)) * _Diffuse;
                 half fres = (half)pow(1.0 - saturate(dot(N, V)), 4.0);
-                c += SREnvColor(reflect(-V, N)) * lerp(specTint, half3(1, 1, 1), fres) * ((half)_EnvStrength * (half)_Smoothness) * cavity;
+                c += SREnvColor(reflect(-V, N)) * lerp(specTint, half3(1, 1, 1), fres) * ((half)_EnvStrength * smoothV) * cavity;
+                c *= lerp(half3(0.88, 0.95, 1.10), half3(1, 1, 1), nl);        // cool shadow side, warm lit side
                 return half4(c, 1);
             }
             ENDHLSL

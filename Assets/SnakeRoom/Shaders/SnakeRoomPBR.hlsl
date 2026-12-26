@@ -3,15 +3,55 @@
 // lights (or from the fixed light of the baked shader) and a cheap made-up "environment" reflection (a two-colour gradient, no reflection probe and no baking needed).
 // Before including this file the shader must declare:  TEXTURE2D(_DetailNormal); SAMPLER(sampler_DetailNormal);  and the per-material values
 //   _DetailTiling (metres per tile, world mode), _DetailUVScale (tiles per mesh UV, mesh mode), _DetailMode (0 = world-space planar, 1 = mesh UV), _DetailStrength,
-//   _Smoothness, _Metallic, _EnvStrength, _Cavity.
+//   _Smoothness, _Metallic, _EnvStrength, _Cavity, and TEXTURE2D(_MaskMap); SAMPLER(sampler_MaskMap);
 #ifndef SNAKEROOM_PBR_INCLUDED
 #define SNAKEROOM_PBR_INCLUDED
 
-// Bumped normal. World mode (architecture that never moves): the detail map is projected along the world axis the surface faces, so it never stretches on a long wall.
-// Mesh mode (things that move or turn: shield, cage, gears, doors): the detail map follows the mesh UV, so it never "swims".
-float3 SRDetailNormal(float3 positionWS, float3 Ng, float2 meshUV, out half cavity)
+// Which side of the surface is facing us decides how the world-planar projection is laid on it: uv = world position on the other two axes. Same for every map of a surface, so colour,
+// normal, roughness and occlusion of a scan always stay in step with each other.
+void SRPlanar(float3 positionWS, float3 Ng, out float2 uv, out float3 U, out float3 W)
+{
+    float3 a = abs(Ng);
+    if (a.y >= a.x && a.y >= a.z) { uv = positionWS.xz; U = float3(1, 0, 0); W = float3(0, 0, 1); }
+    else if (a.x >= a.z)          { uv = positionWS.zy; U = float3(0, 0, 1); W = float3(0, 1, 0); }
+    else                          { uv = positionWS.xy; U = float3(1, 0, 0); W = float3(0, 1, 0); }
+    uv /= max(_DetailTiling, 0.05);
+}
+
+// The uv for the colour map. Normal materials: the mesh uv. Scan materials (_DetailMode >= 2): the same world-planar uv as the normal and mask maps.
+float2 SRAlbedoUV(float3 positionWS, float3 Ng, float2 meshUV)
+{
+    if (_DetailMode > 1.5)
+    {
+        float2 uv; float3 U; float3 W;
+        SRPlanar(positionWS, Ng, uv, U, W);
+        return uv;
+    }
+    return meshUV;
+}
+
+// Bumped normal.
+//  _DetailMode 0: small tiling detail normal (alpha = cavity), world planar.   1: the same, along the mesh uv (things that move).
+//  _DetailMode 2: a matching scan set: _DetailNormal = full normal map, _MaskMap = (R occlusion, G roughness), all world planar with the colour map. Roughness comes from the scan.
+// smoothOut is the smoothness to use for the highlights. It is lowered where the bump is strong (the usual cure for sparkling highlights on bumpy surfaces: rough surfaces have wide, soft highlights).
+float3 SRDetailNormal(float3 positionWS, float3 Ng, float2 meshUV, out half cavity, out half smoothOut)
 {
     float3 pert;
+    float bump;
+    if (_DetailMode > 1.5)
+    {
+        float2 uv; float3 U; float3 W;
+        SRPlanar(positionWS, Ng, uv, U, W);
+        float4 t = SAMPLE_TEXTURE2D(_DetailNormal, sampler_DetailNormal, uv);
+        half4 mk = SAMPLE_TEXTURE2D(_MaskMap, sampler_MaskMap, uv);
+        half2 n = (half2)(t.xy * 2.0 - 1.0);
+        pert = U * n.x + W * n.y;
+        cavity = (half)lerp(1.0, mk.r, _Cavity);
+        pert -= Ng * dot(Ng, pert);
+        bump = length(pert) * _DetailStrength;
+        smoothOut = (half)((1.0 - mk.g) * _Smoothness * 2.0 / (1.0 + 2.0 * bump * bump));
+        return normalize(Ng + pert * _DetailStrength);
+    }
     float4 t;
     if (_DetailMode > 0.5)
     {
@@ -31,20 +71,23 @@ float3 SRDetailNormal(float3 positionWS, float3 Ng, float2 meshUV, out half cavi
     }
     else
     {
-        float3 a = abs(Ng);
-        float2 uv;
-        float3 U;
-        float3 W;
-        if (a.y >= a.x && a.y >= a.z) { uv = positionWS.xz; U = float3(1, 0, 0); W = float3(0, 0, 1); }
-        else if (a.x >= a.z)          { uv = positionWS.zy; U = float3(0, 0, 1); W = float3(0, 1, 0); }
-        else                          { uv = positionWS.xy; U = float3(1, 0, 0); W = float3(0, 1, 0); }
-        t = SAMPLE_TEXTURE2D(_DetailNormal, sampler_DetailNormal, uv / max(_DetailTiling, 0.05));
+        float2 uv; float3 U; float3 W;
+        SRPlanar(positionWS, Ng, uv, U, W);
+        t = SAMPLE_TEXTURE2D(_DetailNormal, sampler_DetailNormal, uv);
         half2 n = (half2)(t.xy * 2.0 - 1.0);
         pert = U * n.x + W * n.y;
     }
     pert -= Ng * dot(Ng, pert);                     // only the part that lies in the surface
     cavity = (half)lerp(1.0, t.a, _Cavity);         // small crevices are a little darker (depth without any real light)
+    bump = length(pert) * _DetailStrength;
+    smoothOut = (half)(_Smoothness / (1.0 + 2.0 * bump * bump));
     return normalize(Ng + pert * _DetailStrength);
+}
+
+// A little cold light from above, so the shadow side is not just "less yellow": warm fire against cool moonlit stone.
+half3 SRCoolFill(half3 N)
+{
+    return half3(0.030, 0.050, 0.095) * (half)saturate(N.y * 0.5 + 0.5);
 }
 
 // A made-up surrounding: cold moonlit vault above, warm firelit stone below. Cheap, stable, no flicker.
@@ -61,8 +104,8 @@ half3 SRFireLightPBR(float3 positionWS, half3 N, half3 V, half smoothness, half3
 {
     half3 diff = 0;
     spec = 0;
-    float expo = lerp(6.0, 200.0, smoothness * smoothness);
-    float norm = (expo + 8.0) * 0.045;
+    float expo = lerp(6.0, 64.0, smoothness * smoothness);        // V10.1: was up to 200 (tiny, sparkling highlights)
+    float norm = (expo + 8.0) * 0.03;
     [unroll]
     for (int i = 0; i < SR_FIRE_MAX; i++)
     {
@@ -80,7 +123,7 @@ half3 SRFireLightPBR(float3 positionWS, half3 N, half3 V, half smoothness, half3
             diff += _SRFireCol[i].rgb * (half)(att * ndl);
             float3 H = normalize(L + V);
             float nh = saturate(dot(N, H));
-            float sp = pow(nh, expo) * norm * saturate(dot(N, L) * 4.0);
+            float sp = min(pow(nh, expo) * norm, 1.5) * saturate(dot(N, L) * 4.0);
             spec += _SRFireCol[i].rgb * (half)(att * sp);
         }
     }
