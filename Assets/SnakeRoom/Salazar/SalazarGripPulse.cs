@@ -17,6 +17,7 @@ public class SalazarGripPulse : MonoBehaviour
         {
             if (r == null) continue;
             r.GetPropertyBlock(m_B);
+            if (r.sharedMaterial != null && r.sharedMaterial.HasProperty(Base)) m_B.SetColor(Base, Color.Lerp(new Color(0.3f, 0.75f, 1f), Color.white, Mathf.Clamp01((k - 0.4f) / 0.6f)));
             if (r.sharedMaterial != null && r.sharedMaterial.HasProperty(Self)) m_B.SetColor(Self, c);
             if (r.sharedMaterial != null && r.sharedMaterial.HasProperty(Emis)) m_B.SetColor(Emis, c * 1.4f);
             r.SetPropertyBlock(m_B);

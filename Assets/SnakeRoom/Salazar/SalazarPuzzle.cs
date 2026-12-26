@@ -593,7 +593,11 @@ public class SalazarPuzzle : MonoBehaviour
             if (!key.IsFree) Debug.Log("[Salazar] TEST: the key is not free yet (melt the ice first: U).");
             else key.DebugDropAt(socket.transform.position + Vector3.up * 0.1f);
         }
-        if (kb.pKey.wasPressedThisFrame) wheel.DebugTurn();
+        if (kb.pKey.wasPressedThisFrame)
+        {
+            Debug.Log("[Salazar] TEST: P pressed (seen by the puzzle). step=" + m_Step + ", keyInSocket=" + m_KeyInSocket + ", wheel unlocked=" + (wheel != null && wheel.Unlocked) + (m_Step != Step.Wheel ? ". NOTE: the puzzle is not in the wheel step, so the wheel will refuse (the key must be in the socket first)." : "."));
+            wheel.DebugTurn();
+        }
         if (kb.tKey.wasPressedThisFrame)
         {
             Diagnose();

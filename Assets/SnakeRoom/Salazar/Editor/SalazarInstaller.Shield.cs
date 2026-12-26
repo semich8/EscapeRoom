@@ -103,15 +103,17 @@ public static partial class SalazarInstaller
         gripGo.transform.SetParent(barParent, false);
         gripGo.transform.position = shield.placePoint.position + Vector3.up * -0.22f;
         gripGo.transform.rotation = Quaternion.identity;
-        var barMat = MakeSolid("Shield_GripBarCyan", new Color(0.55f, 0.9f, 1f));
-        if (barMat.HasProperty("_SelfLight")) barMat.SetColor("_SelfLight", new Color(0.45f, 0.85f, 1f));
-        if (barMat.HasProperty("_EmissionColor")) { barMat.EnableKeyword("_EMISSION"); barMat.SetColor("_EmissionColor", new Color(0.35f, 0.8f, 1f) * 1.4f); }
-        const float barHalf = 0.20f, barTh = 0.045f;
-        Prim(PrimitiveType.Cylinder, "Bar", gripGo.transform, Vector3.zero, new Vector3(barTh, barHalf, barTh), barMat, false, new Vector3(0f, 0f, 90f));      // lies along local x
-        foreach (float sx in new[] { -1f, 1f })
-            Prim(PrimitiveType.Sphere, "End", gripGo.transform, new Vector3(sx * barHalf, 0f, 0f), Vector3.one * barTh * 1.35f, barMat, false, null);
+        // V9.1: the visible bar is made at run time by SalazarShieldGrab (thick, bright, unlit, round ends); here only a bright unlit MATERIAL asset is made for it (the asset is referenced, so it is included in builds)
+        string barMatPath = Gen + "/Materials/Shield_GripBarBright.mat";
+        GameFlowKit.EnsureFolder(Gen + "/Materials");
+        AssetDatabase.DeleteAsset(barMatPath);
+        var unlitSh = Shader.Find("Universal Render Pipeline/Unlit");
+        var barMat = new Material(unlitSh != null ? unlitSh : Shader.Find("Sprites/Default")) { name = "Shield_GripBarBright" };
+        if (barMat.HasProperty("_BaseColor")) barMat.SetColor("_BaseColor", new Color(0.6f, 1f, 1f, 1f));
+        AssetDatabase.CreateAsset(barMat, barMatPath);
+        barMat = AssetDatabase.LoadAssetAtPath<Material>(barMatPath);
         var gripCol = gripGo.AddComponent<BoxCollider>();                                     // a forgiving grab area around the bar
-        gripCol.size = new Vector3(barHalf * 2f + 0.12f, 0.16f, 0.16f);
+        gripCol.size = new Vector3(0.76f, 0.24f, 0.24f);
         var gripRb = gripGo.AddComponent<Rigidbody>();
         gripRb.isKinematic = true;
         gripRb.useGravity = false;
@@ -139,6 +141,7 @@ public static partial class SalazarInstaller
         sg.socket = socket;
         sg.aimGrab = gripGrab;
         sg.gripBar = gripGo.transform;
+        sg.barMaterial = barMat;
         Debug.Log(Tag + " SHIELD: socket \"" + ShieldSocketName + "\" at the pedestal (layer \"" + ShieldLayerName + "\" = " + layer + "), grab on the shield (off until Leviosa lifts it).");
     }
 

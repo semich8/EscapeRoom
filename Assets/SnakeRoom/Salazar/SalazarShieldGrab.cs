@@ -24,6 +24,8 @@ public class SalazarShieldGrab : MonoBehaviour
     [Tooltip("V9: the grip bar in front of the pedestal (a hand holds it to aim the placed shield).")]
     public XRGrabInteractable aimGrab;
     public Transform gripBar;
+    [Tooltip("V9.1: a bright, unlit material for the grip bar (made by Install All).")]
+    public Material barMaterial;
     public XRSocketInteractor socket;
     public string msgGrip = "אחזו במגן בלחצן האחיזה והניחו אותו על המעמד המואר.";
     public string msgAimGrip = "אחזו בידית המגן בלחצן האחיזה והזיזו את היד כדי לכוון את האור אל עיני הבסיליסק.";
@@ -55,6 +57,7 @@ public class SalazarShieldGrab : MonoBehaviour
             grab.selectExited.AddListener(a => HandOut());
             grab.enabled = false;
         }
+        EnsureBarVisual();
         if (aimGrab != null)
         {
             aimGrab.selectEntered.AddListener(a => { if (shield != null && shield.IsPlaced) { Debug.Log("[Salazar] SHIELD GRIP BAR: a hand took hold; aiming starts."); GripBegin(); } });
@@ -133,6 +136,7 @@ public class SalazarShieldGrab : MonoBehaviour
         var kb = Keyboard.current;
         if (kb != null)
         {
+            if (kb.bKey.wasPressedThisFrame) ToggleMarker();
             if (kb.numpad4Key.wasPressedThisFrame) StartCoroutine(DebugStage());
             if (kb.numpad5Key.wasPressedThisFrame) DebugDock();
             if (kb.hKey.wasPressedThisFrame && shield != null && shield.IsPlaced)
@@ -154,7 +158,7 @@ public class SalazarShieldGrab : MonoBehaviour
         // V9: the grip bar (a child of the alcove, never of the scaled shield) is shown as soon as the shield stands on the pedestal and is put in place once per landing
         bool barWanted = shield.IsPlaced && gripBar != null;
         if (gripBar != null && gripBar.gameObject.activeSelf != barWanted) gripBar.gameObject.SetActive(barWanted);
-        if (barWanted) { if (!m_HandleDone) PlaceBar(); } else m_HandleDone = false;
+        if (barWanted) { if (!m_HandleDone && Time.time >= m_NextBarPlace) { m_NextBarPlace = Time.time + 0.25f; PlaceBar(); } } else { m_HandleDone = false; m_BarPlacedAt = -1f; }
         if (shield.IsPlaced) m_SawPlaced = true;
         if (m_Locked && m_SawPlaced && !shield.IsPlaced) { m_Locked = false; m_SawPlaced = false; }      // the room was reset
         bool carryWant = shield.IsCarried && !shield.IsPlaced && !m_Locked;
@@ -214,23 +218,117 @@ public class SalazarShieldGrab : MonoBehaviour
     }
 
     bool m_HandleDone;
+    float m_NextBarPlace;
+
+    GameObject m_BarVisual, m_Marker;
+    float m_BarPlacedAt = -1f;
+
+    /// <summary>V9.1: the visible parts of the bar are made HERE at run time (a thick bright bar with round ends), as children of the bar object (scale 1, independent of the shield's scale).</summary>
+    void EnsureBarVisual()
+    {
+        if (gripBar == null) return;
+        var old = gripBar.Find("BarVisual");
+        if (old != null) { m_BarVisual = old.gameObject; return; }
+        m_BarVisual = new GameObject("BarVisual");
+        m_BarVisual.transform.SetParent(gripBar, false);
+        Material mat = barMaterial;
+        if (mat == null) { var sh = Shader.Find("Universal Render Pipeline/Unlit"); if (sh != null) mat = new Material(sh); }
+        if (mat != null) { if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", new Color(0.6f, 1f, 1f, 1f)); }
+        var bar = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        bar.name = "Bar";
+        Destroy(bar.GetComponent<Collider>());
+        bar.transform.SetParent(m_BarVisual.transform, false);
+        bar.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+        bar.transform.localScale = new Vector3(0.08f, 0.30f, 0.08f);            // 8 cm thick, 60 cm long, lying along the bar's x axis
+        if (mat != null) bar.GetComponent<Renderer>().sharedMaterial = mat;
+        foreach (float sx in new[] { -1f, 1f })
+        {
+            var cap = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            cap.name = "End";
+            Destroy(cap.GetComponent<Collider>());
+            cap.transform.SetParent(m_BarVisual.transform, false);
+            cap.transform.localPosition = new Vector3(sx * 0.30f, 0f, 0f);
+            cap.transform.localScale = Vector3.one * 0.12f;
+            if (mat != null) cap.GetComponent<Renderer>().sharedMaterial = mat;
+        }
+        foreach (var r in m_BarVisual.GetComponentsInChildren<Renderer>()) { r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false; }
+        var bc = gripBar.GetComponent<BoxCollider>();
+        if (bc != null) bc.size = new Vector3(0.76f, 0.24f, 0.24f);                // a big, forgiving grab area
+    }
 
     /// <summary>
-    /// V9: puts the grip bar in front of the pedestal, on the side that faces the middle of the room: 30 cm in front of the shield's centre and 22 cm below it
-    /// (just above the pedestal's top plate), lying horizontally across the viewer's line of sight. Done once per landing.
+    /// V9.1: puts the grip bar beside the placed shield, where the player can see and reach it: in FRONT of the shield (towards the player, or the room's middle if no camera), outside the
+    /// pedestal and outside the shield's own bounds, at the height of the shield's lower part. It is re-placed every 0.25 s for the first 4 s after the landing (the room's older scripts may still
+    /// be moving the stand), then it stays. Everything it sees is logged.
     /// </summary>
     void PlaceBar()
     {
         if (gripBar == null || shield == null || shield.placePoint == null) return;
+        if (m_BarPlacedAt < 0f) m_BarPlacedAt = Time.time;
+        // the shield's solid parts (no glow / beam / halo / light / aim / the bar itself)
+        bool any = false; Bounds sb = new Bounds(shield.placePoint.position, Vector3.zero);
+        foreach (var r in GetComponentsInChildren<Renderer>(false))
+        {
+            if (r is ParticleSystemRenderer || r is TrailRenderer || r is LineRenderer) continue;
+            string n = r.name.ToLowerInvariant();
+            if (n.Contains("beam") || n.Contains("halo") || n.Contains("glow") || n.Contains("ray") || n.Contains("light") || n.Contains("aim")) continue;
+            if (!any) { sb = r.bounds; any = true; } else sb.Encapsulate(r.bounds);
+        }
+        if (!any) sb = new Bounds(shield.placePoint.position, Vector3.one * 0.9f);
+        var cam = Camera.main;
         var room = SnakeRoomController.Current;
-        Vector3 centre = room != null ? room.transform.position : (Camera.main != null ? Camera.main.transform.position : shield.placePoint.position + Vector3.right);
-        Vector3 toRoom = centre - shield.placePoint.position; toRoom.y = 0f;
-        if (toRoom.sqrMagnitude < 0.01f) toRoom = Vector3.right;
-        toRoom.Normalize();
-        gripBar.position = shield.placePoint.position + toRoom * 0.30f + Vector3.down * 0.22f;
-        gripBar.rotation = Quaternion.LookRotation(toRoom, Vector3.up);              // local x = horizontal, across the line of sight
-        m_HandleDone = true;
-        Debug.Log("[Salazar] SHIELD GRIP BAR placed at " + gripBar.position.ToString("0.00") + " (the shield's pedestal faces " + toRoom.ToString("0.00") + "). It is " + (gripBar.gameObject.activeInHierarchy ? "visible" : "HIDDEN") + ".");
+        Vector3 target = cam != null ? cam.transform.position : (room != null ? room.transform.position : sb.center + Vector3.right);
+        Vector3 toPlayer = target - sb.center; toPlayer.y = 0f;
+        if (toPlayer.sqrMagnitude < 0.04f) toPlayer = room != null ? room.transform.position - sb.center : Vector3.right;
+        toPlayer.y = 0f;
+        if (toPlayer.sqrMagnitude < 0.01f) toPlayer = Vector3.right;
+        toPlayer.Normalize();
+        float reach = Mathf.Max(sb.extents.x, sb.extents.z) + 0.45f;
+        Vector3 pos = sb.center + toPlayer * reach;
+        pos.y = Mathf.Max(sb.min.y + 0.35f, shield.placePoint.position.y - 0.35f);
+        gripBar.position = pos;
+        gripBar.rotation = Quaternion.LookRotation(toPlayer, Vector3.up);                 // local x = horizontal, across the line of sight
+        gripBar.localScale = Vector3.one;
+        if (Time.time - m_BarPlacedAt > 4f)
+        {
+            m_HandleDone = true;
+            DumpBar("final");
+        }
+    }
+
+    /// <summary>Everything about the bar that can explain "I cannot see it".</summary>
+    void DumpBar(string when)
+    {
+        if (gripBar == null) { Debug.Log("[Salazar] SHIELD GRIP BAR (" + when + "): there is no bar object."); return; }
+        var sb = new System.Text.StringBuilder();
+        sb.Append("[Salazar] SHIELD GRIP BAR (" + when + "): world position " + gripBar.position.ToString("0.00") + ", lossyScale " + gripBar.lossyScale.ToString("0.00") + ", activeInHierarchy=" + gripBar.gameObject.activeInHierarchy
+                  + ", layer=" + LayerMask.LayerToName(gripBar.gameObject.layer) + ", parent=" + (gripBar.parent != null ? gripBar.parent.name : "-") + ", shield at " + shield.transform.position.ToString("0.00"));
+        var cam = Camera.main;
+        if (cam != null) sb.Append(", distance from the camera " + Vector3.Distance(cam.transform.position, gripBar.position).ToString("0.00") + " m (camera culling mask includes the layer: " + ((cam.cullingMask & (1 << gripBar.gameObject.layer)) != 0) + ")");
+        foreach (var r in gripBar.GetComponentsInChildren<Renderer>(true))
+        {
+            var mf = r.GetComponent<MeshFilter>();
+            sb.Append("\n   renderer '" + r.name + "': enabled=" + r.enabled + ", activeInHierarchy=" + r.gameObject.activeInHierarchy + ", mesh=" + (mf != null && mf.sharedMesh != null ? mf.sharedMesh.name : "NONE")
+                      + ", material=" + (r.sharedMaterial != null ? r.sharedMaterial.name + " (" + r.sharedMaterial.shader.name + ")" : "NONE") + ", world bounds centre " + r.bounds.center.ToString("0.00") + " size " + r.bounds.size.ToString("0.00") + ", isVisible=" + r.isVisible);
+        }
+        Debug.Log(sb.ToString());
+    }
+
+    /// <summary>Test key B: a big glowing ball at the bar's place (so it can be found), plus a full dump in the console.</summary>
+    void ToggleMarker()
+    {
+        if (m_Marker != null) { Destroy(m_Marker); m_Marker = null; Debug.Log("[Salazar] TEST: marker ball removed."); return; }
+        DumpBar("test key B");
+        m_Marker = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        m_Marker.name = "GripBarMarkerBall";
+        Destroy(m_Marker.GetComponent<Collider>());
+        m_Marker.transform.position = gripBar != null ? gripBar.position : transform.position;
+        m_Marker.transform.localScale = Vector3.one * 0.5f;
+        var sh = Shader.Find("Universal Render Pipeline/Unlit");
+        var mat = new Material(sh != null ? sh : Shader.Find("Sprites/Default"));
+        mat.SetColor("_BaseColor", new Color(1f, 0.1f, 0.9f)); mat.color = new Color(1f, 0.1f, 0.9f);
+        m_Marker.GetComponent<Renderer>().sharedMaterial = mat;
+        Debug.Log("[Salazar] TEST: a big magenta ball (50 cm) now shows where the grip bar is: " + m_Marker.transform.position.ToString("0.00") + ". Press B again to remove it.");
     }
 
     static float SignOf(Vector3 wanted, Vector3 axisWorld) { return Vector3.Dot(wanted, axisWorld) >= 0f ? 1f : -1f; }
