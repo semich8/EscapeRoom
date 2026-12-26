@@ -1,0 +1,69 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: V12_LobbyBoard_Chamber
+  m_Shader: {fileID: 4800000, guid: fcc35497e6ace9649b266a384e494a7a, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 2800000, guid: 0f3f179226f046e47b30e60ed21388bf, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MaskMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _NormalMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _VolCol:
+        m_Texture: {fileID: 11700000, guid: 2e43039440493b44e92cec4bdae2b08b, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _VolDir:
+        m_Texture: {fileID: 11700000, guid: 6d0b087334a8b174cbbfe875ae070387, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _Ambient: 1
+    - _Bump: 0
+    - _Cull: 2
+    - _Diffuse: 1
+    - _FloorY: -100
+    - _Grime: 0
+    - _Macro: 0
+    - _Metallic: 0
+    - _Mode: 1
+    - _Pit: 0
+    - _RoughMul: 0.3
+    - _Tile: 2
+    - _UseVC: 0
+    m_Colors:
+    - _AmbCol: {r: 0.02, g: 0.032, b: 0.036, a: 1}
+    - _BaseColor: {r: 0.62, g: 0.56, b: 0.5, a: 1}
+    - _Color: {r: 1, g: 1, b: 1, a: 1}
+    - _Emit: {r: 0, g: 0, b: 0, a: 0}
+    - _VolInv: {r: 0.0625, g: 0.14084508, b: 0.0625, a: 0}
+    - _VolMin: {r: -8, g: -100.1, b: -8, a: 0}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

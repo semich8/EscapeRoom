@@ -1,0 +1,71 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: V12_GateWood
+  m_Shader: {fileID: 4800000, guid: ca2ee42058ddd5e49a3b80460998d3c5, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords:
+  - _SRVOL
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 2800000, guid: 4bfde535f7c0e234ab25e85ae8ca45b4, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _DetailNormal:
+        m_Texture: {fileID: 2800000, guid: 4c665f127a6f7c3438718fae034fb33c, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MaskMap:
+        m_Texture: {fileID: 2800000, guid: 56813785595a1c340847036dd0594e06, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _VolCol:
+        m_Texture: {fileID: 11700000, guid: 2e43039440493b44e92cec4bdae2b08b, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _VolDir:
+        m_Texture: {fileID: 11700000, guid: 6d0b087334a8b174cbbfe875ae070387, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _AlphaToMask: 0
+    - _Cavity: 0.9
+    - _DetailMode: 2
+    - _DetailStrength: 1.15
+    - _DetailTiling: 1.9
+    - _DetailUVScale: 5
+    - _DitherFade: 0
+    - _EnvStrength: 0.35
+    - _FadeDuration: 2.5
+    - _Lit: 1
+    - _Metallic: 0
+    - _Smoothness: 0.5
+    - _UseVol: 1
+    - _V10Applied: 2
+    - _VolGain: 3.2
+    m_Colors:
+    - _BaseColor: {r: 0.5, g: 0.36, b: 0.26, a: 1}
+    - _FadeDistance: {r: 1000, g: 1001, b: 0, a: 0}
+    - _SelfLight: {r: 0.035, g: 0.055, b: 0.05, a: 1}
+    - _VolInv: {r: 0.0625, g: 0.14084508, b: 0.0625, a: 0}
+    - _VolMin: {r: -8, g: -100.1, b: -8, a: 0}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

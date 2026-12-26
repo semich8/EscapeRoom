@@ -1,0 +1,69 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: V12_Salazar_Floor_Treasure
+  m_Shader: {fileID: 4800000, guid: fcc35497e6ace9649b266a384e494a7a, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 2800000, guid: cde3eb0f6a6532d41b170bf658a0060d, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MaskMap:
+        m_Texture: {fileID: 2800000, guid: 8dbd32a7391a8f44aae6997d7a175f47, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _NormalMap:
+        m_Texture: {fileID: 2800000, guid: ac3c73e493868904ca48517bac8b3f0e, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _VolCol:
+        m_Texture: {fileID: 11700000, guid: ba75d49fbfe365f44904bccf36ec2919, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _VolDir:
+        m_Texture: {fileID: 11700000, guid: 563524e05f2935b48b8dd7eb94b5d040, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _Ambient: 1
+    - _Bump: 1.2
+    - _Cull: 2
+    - _Diffuse: 1
+    - _FloorY: -100
+    - _Grime: 0
+    - _Macro: 0.5
+    - _Metallic: 0
+    - _Mode: 0
+    - _Pit: 0
+    - _RoughMul: 0.72
+    - _Tile: 2.6
+    - _UseVC: 0
+    m_Colors:
+    - _AmbCol: {r: 0.036, g: 0.054, b: 0.07, a: 1}
+    - _BaseColor: {r: 1.05, g: 0.98, b: 0.92, a: 1}
+    - _Color: {r: 1, g: 1, b: 1, a: 1}
+    - _Emit: {r: 0, g: 0, b: 0, a: 0}
+    - _VolInv: {r: 0.11235953, g: 0.25641027, b: 0.12048192, a: 0}
+    - _VolMin: {r: 42.5, g: -100.1, b: -0.1, a: 0}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

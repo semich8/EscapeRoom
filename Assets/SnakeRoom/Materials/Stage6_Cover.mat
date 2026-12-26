@@ -8,10 +8,11 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Stage6_Cover
-  m_Shader: {fileID: 4800000, guid: 03eb379cf6f88fe4494c683d2db02fe7, type: 3}
+  m_Shader: {fileID: 4800000, guid: ca2ee42058ddd5e49a3b80460998d3c5, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
-  m_ValidKeywords: []
+  m_ValidKeywords:
+  - _SRVOL
   m_InvalidKeywords: []
   m_LightmapFlags: 4
   m_EnableInstancingVariants: 0
@@ -24,18 +25,47 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseMap:
-        m_Texture: {fileID: 2800000, guid: 1a62d8415c20f4b6fa572ac55567e669, type: 3}
+        m_Texture: {fileID: 2800000, guid: 939fb219c9f70874a98b2e38cbbfa698, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _DetailNormal:
+        m_Texture: {fileID: 2800000, guid: ca544c65d7fe5a34088c9ba16dc0c7bb, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MaskMap:
+        m_Texture: {fileID: 2800000, guid: a84c3f79b23350441a80ea2fdf20d22f, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _VolCol:
+        m_Texture: {fileID: 11700000, guid: 2e43039440493b44e92cec4bdae2b08b, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _VolDir:
+        m_Texture: {fileID: 11700000, guid: 6d0b087334a8b174cbbfe875ae070387, type: 2}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
     - _AlphaToMask: 0
+    - _Cavity: 0.6
+    - _DetailMode: 2
+    - _DetailStrength: 1.15
+    - _DetailTiling: 6.5
+    - _DetailUVScale: 4
     - _DitherFade: 0
+    - _EnvStrength: 0.35
     - _FadeDuration: 2.5
     - _Lit: 1
+    - _Metallic: 0
+    - _Smoothness: 0.5
+    - _UseVol: 1
+    - _V10Applied: 2
+    - _VolGain: 3.2
     m_Colors:
-    - _BaseColor: {r: 0.62, g: 0.72, b: 0.7, a: 1}
+    - _BaseColor: {r: 1.05, g: 1, b: 0.9, a: 1}
     - _FadeDistance: {r: 1000, g: 1001, b: 0, a: 0}
     - _SelfLight: {r: 0.035, g: 0.055, b: 0.05, a: 1}
+    - _VolInv: {r: 0.0625, g: 0.14084508, b: 0.0625, a: 0}
+    - _VolMin: {r: -8, g: -100.1, b: -8, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

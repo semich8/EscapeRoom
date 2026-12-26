@@ -38,6 +38,12 @@ Shader "SnakeRoom/SnakeSkin"
         _StoneAmount ("Turn to stone (0..1)", Range(0, 1)) = 0
         _StoneSpread ("Stone spreads from the head (0 = all at once)", Range(0, 1.5)) = 0
         _StoneFloor ("Stone minimum", Range(0, 1)) = 0
+        [Toggle(_SRVOL)] _UseVol ("Use the light volume (V12)", Float) = 0
+        _VolGain ("Volume strength", Range(0, 4)) = 1
+        [NoScaleOffset] _VolCol ("Light volume", 3D) = "gray" {}
+        [NoScaleOffset] _VolDir ("Light volume direction, occlusion", 3D) = "gray" {}
+        _VolMin ("Volume min", Vector) = (0, 0, 0, 0)
+        _VolInv ("Volume 1/size", Vector) = (1, 1, 1, 0)
     }
     SubShader
     {
@@ -65,6 +71,9 @@ Shader "SnakeRoom/SnakeSkin"
             half _StoneAmount;
             half _StoneSpread;
             half _StoneFloor;
+            float _VolGain;
+            float4 _VolMin;
+            float4 _VolInv;
         CBUFFER_END
 
         // The wand's light and the room's candles (a shared file of the team; it only declares globals, it changes nothing).
@@ -85,8 +94,10 @@ Shader "SnakeRoom/SnakeSkin"
             #pragma fragment frag
             #pragma multi_compile_instancing
             #pragma multi_compile_fog
+            #pragma shader_feature_local_fragment _SRVOL
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
+            #include "Assets/SnakeRoom/V12/Shaders/SRVolume.hlsl"
             TEXTURE2D(_BaseMap);
             SAMPLER(sampler_BaseMap);
             TEXTURE2D(_BumpMap);
@@ -213,6 +224,17 @@ Shader "SnakeRoom/SnakeSkin"
                 half3 wand = WandLight(input.positionWS, normalWS, falloff, beam);
                 half3 fire = SRFireLight(input.positionWS, normalWS);
                 half3 color = albedo * (input.lighting + wand + fire + _SelfLight.rgb * (1.0 - stone));
+
+            #if defined(_SRVOL)
+                {
+                    half3 volIrr, volL; half volD, volAo;
+                    half3 vol = SRVolLight(input.positionWS, normalWS, normalWS, volIrr, volL, volD, volAo);
+                    half volK = saturate(dot(input.lighting, half3(0.33, 0.34, 0.33)) * 190.0);
+                    volK *= volK * (half)_VolGain * lerp(0.13, 1.0, saturate(max(_WandLightColor.r, max(_WandLightColor.g, _WandLightColor.b)) * 1.5));
+                    half volNh = saturate(dot(normalWS, normalize(volL + normalize(GetWorldSpaceViewDir(input.positionWS)))));
+                    color += (albedo * vol + volIrr * (0.10 * gloss * pow(volNh, 24.0))) * volK;
+                }
+            #endif
 
                 if (_Gloss > 0.001)
                 {

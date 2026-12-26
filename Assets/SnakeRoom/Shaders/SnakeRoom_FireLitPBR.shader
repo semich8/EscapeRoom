@@ -25,6 +25,13 @@ Shader "SnakeRoom/FireLitPBR"
         _MaskMap ("Scan mask (R occlusion, G roughness), mode 2 only", 2D) = "white" {}
         _Cavity ("Cavity darkening", Range(0, 1)) = 0.6
         [HideInInspector] _V10Applied ("V10 marker", Float) = 0
+        [Header(V12 baked light volume)]
+        [Toggle(_SRVOL)] _UseVol ("Use the light volume", Float) = 0
+        _VolGain ("Volume strength (also follows the room's ambient light, so the dark start stays dark)", Range(0, 4)) = 1
+        [NoScaleOffset] _VolCol ("Light volume", 3D) = "gray" {}
+        [NoScaleOffset] _VolDir ("Light volume direction, occlusion", 3D) = "gray" {}
+        _VolMin ("Volume min", Vector) = (0, 0, 0, 0)
+        _VolInv ("Volume 1/size", Vector) = (1, 1, 1, 0)
     }
     SubShader
     {
@@ -49,6 +56,10 @@ Shader "SnakeRoom/FireLitPBR"
             float _EnvStrength;
             float _Cavity;
             float _V10Applied;
+            float _UseVol;
+            float _VolGain;
+            float4 _VolMin;
+            float4 _VolInv;
         CBUFFER_END
 
         #include "Assets/Shaders/WandLight.hlsl"
@@ -86,6 +97,7 @@ Shader "SnakeRoom/FireLitPBR"
             #pragma multi_compile_instancing
             #pragma multi_compile_fog
             #pragma shader_feature_local _DITHER_FADE
+            #pragma shader_feature_local_fragment _SRVOL
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
             TEXTURE2D(_BaseMap);
@@ -96,6 +108,7 @@ Shader "SnakeRoom/FireLitPBR"
             SAMPLER(sampler_MaskMap);
 
             #include "Assets/SnakeRoom/Shaders/SnakeRoomPBR.hlsl"
+            #include "Assets/SnakeRoom/V12/Shaders/SRVolume.hlsl"
 
             struct Attributes
             {
@@ -167,7 +180,18 @@ Shader "SnakeRoom/FireLitPBR"
                 half fres = (half)pow(1.0 - saturate(dot(N, V)), 4.0);
                 half3 env = SREnvColor(R) * lerp(specTint, half3(1, 1, 1), fres) * ((half)_EnvStrength * smoothV) * cavity;
 
-                half3 color = diffuseAlbedo * (input.lighting + wand * _Lit + fire + SRCoolFill((half3)N) * _Lit + _SelfLight.rgb) * cavity + fireSpec + env * _Lit;
+                half3 volLit = 0;
+            #if defined(_SRVOL)
+                // the volume scales with the room's own ambient light: black before the first Lumos, as the game wants it
+                half3 volIrr, volL; half volD, volAo;
+                half volK = saturate(dot(input.lighting, half3(0.33, 0.34, 0.33)) * 190.0); volK *= volK * (half)_VolGain * _Lit * lerp(0.13, 1.0, saturate(max(_WandLightColor.r, max(_WandLightColor.g, _WandLightColor.b)) * 1.5));   // the room only opens up with Lumos
+                volLit = SRVolLight(input.positionWS, Ng, N, volIrr, volL, volD, volAo) * volK;
+                cavity *= lerp(0.45, 1.0, volAo);
+                half volNh = saturate(dot(N, normalize(volL + V)));
+                fireSpec += specTint * volIrr * (volK * volD * (half)pow(volNh, 4.0 + 60.0 * smoothV) * (0.3 + 2.0 * smoothV));
+                env += SRVolColor(input.positionWS + R * 1.2) * specTint * (volK * (half)_EnvStrength * 2.0);
+            #endif
+                half3 color = diffuseAlbedo * (volLit + input.lighting + wand * _Lit + fire + SRCoolFill((half3)N) * _Lit + _SelfLight.rgb) * cavity + fireSpec + env * _Lit;
                 color = lerp(MixFog(color, input.fogFactor), color, saturate(beam * 2.0) * 0.6 * _Lit);
                 color += _WandLightColor.rgb * (falloff * 0.12 * (1.0 - ComputeFogIntensity(input.fogFactor)));
             #if !defined(_DITHER_FADE)

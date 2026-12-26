@@ -11,8 +11,10 @@ Material:
   m_Shader: {fileID: 4800000, guid: 4b46fb19fa35d944c9cd35b0bcd07675, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
-  m_ValidKeywords: []
-  m_InvalidKeywords: []
+  m_ValidKeywords:
+  - _SRVOL
+  m_InvalidKeywords:
+  - _SHEDMODE_ON
   m_LightmapFlags: 4
   m_EnableInstancingVariants: 0
   m_DoubleSidedGI: 0
@@ -31,6 +33,14 @@ Material:
         m_Texture: {fileID: 2800000, guid: 055525e1866a29f4db5cadd200a1dc9b, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _VolCol:
+        m_Texture: {fileID: 11700000, guid: 2e43039440493b44e92cec4bdae2b08b, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _VolDir:
+        m_Texture: {fileID: 11700000, guid: 6d0b087334a8b174cbbfe875ae070387, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
     - _BumpScale: 1
@@ -42,7 +52,9 @@ Material:
     - _StoneAmount: 0
     - _StoneFloor: 0
     - _StoneSpread: 0
+    - _UseVol: 1
     - _VRepeat: 4.3
+    - _VolGain: 3.2
     m_Colors:
     - _BaseColor: {r: 0.12, g: 0.28, b: 0.12, a: 1}
     - _BoneColor: {r: 0.72, g: 0.68, b: 0.52, a: 1}
@@ -51,5 +63,7 @@ Material:
     - _Shed: {r: 128, g: 85, b: 4, a: 512}
     - _StoneColor: {r: 0.5, g: 0.5, b: 0.52, a: 1}
     - _Tint: {r: 0.62, g: 0.78, b: 0.55, a: 1}
+    - _VolInv: {r: 0.0625, g: 0.14084508, b: 0.0625, a: 0}
+    - _VolMin: {r: -8, g: -100.1, b: -8, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
