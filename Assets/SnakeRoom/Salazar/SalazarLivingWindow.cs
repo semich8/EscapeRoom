@@ -11,14 +11,25 @@ public class SalazarLivingWindow : MonoBehaviour
 {
     public Camera pictureCamera;
     public Transform window;                  // the picture's surface
-    public float activeDistance = 11f;
+    public float activeDistance = 14f;
     public float checkEvery = 0.25f;
 
-    float m_Next;
+    float m_Next, m_ForceUntil;
+    bool m_Logged;
 
     void Start()
     {
-        if (pictureCamera != null) pictureCamera.enabled = false;
+        if (pictureCamera == null) return;
+        // make sure the picture camera really draws into the picture's texture, even if a reference was lost
+        var tex = pictureCamera.targetTexture;
+        if (tex != null && window != null)
+        {
+            var r = window.GetComponent<Renderer>();
+            if (r != null && r.sharedMaterial != null && r.sharedMaterial.HasProperty("_BaseMap") && r.sharedMaterial.GetTexture("_BaseMap") != tex)
+                r.sharedMaterial.SetTexture("_BaseMap", tex);
+        }
+        pictureCamera.enabled = true;                      // the first pictures are always drawn, so the window is never an empty rectangle
+        m_ForceUntil = Time.time + 1.0f;
     }
 
     void Update()
@@ -26,13 +37,17 @@ public class SalazarLivingWindow : MonoBehaviour
         if (pictureCamera == null || window == null || Time.time < m_Next) return;
         m_Next = Time.time + checkEvery;
         var cam = Camera.main;
-        bool on = false;
-        if (cam != null)
+        bool on = Time.time < m_ForceUntil;
+        if (cam != null && !on)
         {
             Vector3 to = window.position - cam.transform.position;
             float d = to.magnitude;
-            on = d < activeDistance && (d < 2.5f || Vector3.Dot(cam.transform.forward, to / Mathf.Max(0.01f, d)) > 0.25f);
+            on = d < activeDistance && (d < 3f || Vector3.Dot(cam.transform.forward, to / Mathf.Max(0.01f, d)) > 0.0f);
         }
-        if (pictureCamera.enabled != on) pictureCamera.enabled = on;
+        if (pictureCamera.enabled != on)
+        {
+            pictureCamera.enabled = on;
+            if (on && !m_Logged) { m_Logged = true; Debug.Log("[Salazar] The living window's picture camera is drawing (it is switched off when nobody looks)."); }
+        }
     }
 }

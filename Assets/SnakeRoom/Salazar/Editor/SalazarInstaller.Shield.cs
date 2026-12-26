@@ -92,6 +92,28 @@ public static partial class SalazarInstaller
         if (rb == null) rb = shield.gameObject.AddComponent<Rigidbody>();
         rb.isKinematic = true;
         rb.useGravity = false;
+        // the handle (V4): a gold grip bar on the shield's face, with its own sphere collider; the placed shield is aimed by holding it
+        RemoveNamed(scene, "SalazarShieldHandle");
+        var handleGo = new GameObject("SalazarShieldHandle");
+        handleGo.transform.SetParent(shield.transform, false);
+        var sb = new Bounds(shield.transform.position, Vector3.zero);
+        foreach (var rr in shield.GetComponentsInChildren<Renderer>(true)) if (!(rr is ParticleSystemRenderer)) sb.Encapsulate(rr.bounds);
+        float faceR = Mathf.Max(0.15f, Mathf.Min(sb.extents.x, sb.extents.z) * 0.55f);
+        float upExt = Mathf.Abs(Vector3.Dot(sb.extents, shield.transform.up));
+        handleGo.transform.position = shield.transform.position + shield.transform.up * (Mathf.Min(upExt, 0.3f) + 0.035f) + shield.transform.forward * faceR * 0.35f;
+        handleGo.transform.rotation = shield.transform.rotation;
+        Vector3 ls = shield.transform.lossyScale;
+        System.Func<Vector3, Vector3> inv = w => new Vector3(w.x / Mathf.Max(0.0001f, Mathf.Abs(ls.x)), w.y / Mathf.Max(0.0001f, Mathf.Abs(ls.y)), w.z / Mathf.Max(0.0001f, Mathf.Abs(ls.z)));
+        var hGold = MakeSolid("Shield_HandleGold", new Color(0.96f, 0.75f, 0.28f));
+        var hBronze = MakeSolid("Shield_HandleBronze", new Color(0.50f, 0.32f, 0.14f));
+        var bar = Prim(PrimitiveType.Cylinder, "Bar", handleGo.transform, Vector3.zero, inv(new Vector3(0.035f, 0.11f, 0.035f)), hGold, false, new Vector3(0f, 0f, 90f));
+        foreach (float sx in new[] { -1f, 1f })
+        {
+            Prim(PrimitiveType.Sphere, "Cap", handleGo.transform, inv(new Vector3(sx * 0.11f, 0f, 0f)), inv(Vector3.one * 0.05f), hGold, false, null);
+            Prim(PrimitiveType.Cylinder, "Post", handleGo.transform, inv(new Vector3(sx * 0.08f, -0.018f, 0f)), inv(new Vector3(0.02f, 0.02f, 0.02f)), hBronze, false, null);
+        }
+        var hc = handleGo.AddComponent<SphereCollider>();
+        hc.radius = 0.14f / Mathf.Max(0.0001f, Mathf.Max(Mathf.Abs(ls.x), Mathf.Abs(ls.y), Mathf.Abs(ls.z)));      // a forgiving grab area (about 14 cm)
         var grab = shield.gameObject.AddComponent<XRGrabInteractable>();
         grab.movementType = XRBaseInteractable.MovementType.Instantaneous;
         grab.interactionLayers = grabMask;
@@ -115,6 +137,7 @@ public static partial class SalazarInstaller
         int layer = LayerIndexOf(ShieldLayerName);
         if (layer < 1) { Debug.LogError("[Salazar] VERIFY SHIELD: the interaction layer \"" + ShieldLayerName + "\" does not exist."); problems++; }
         if (sg.shield == null || sg.shield.placePoint == null) { Debug.LogError("[Salazar] VERIFY SHIELD: ShieldTarget or its placePoint missing."); problems++; }
+        if (sg.transform.Find("SalazarShieldHandle") == null) { Debug.LogError("[Salazar] VERIFY SHIELD: the handle (grip bar with collider) is missing: the placed shield could not be aimed by hand."); problems++; }
         if (sg.grab == null || sg.socket == null) { Debug.LogError("[Salazar] VERIFY SHIELD: grab or socket missing."); problems++; }
         else
         {

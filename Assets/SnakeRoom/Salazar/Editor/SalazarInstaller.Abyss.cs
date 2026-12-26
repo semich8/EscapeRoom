@@ -26,14 +26,15 @@ public static partial class SalazarInstaller
         var rt = root.transform;
         float x1 = AbyssX0 + AbyssShift;            // 42.4: where the treasure room's floor starts
 
+        // V4 (flicker fix): the abyss shell is 2 cm INSIDE the corridor's own wall and ceiling surfaces (inner faces at z 2.52 / 5.48, ceiling at y 3.28), so no two surfaces share a plane where they overlap at the join (x 28.2 .. 28.5)
         // shell: two walls (down to the pit floor), ceiling, pit floor
         float wallH = 3.3f - PitFloorY + 0.1f;      // from the pit floor to the corridor's ceiling
         float wallY = (3.3f + PitFloorY) * 0.5f;
         float len = AbyssShift, cxm = AbyssX0 + len * 0.5f;
-        Prim(PrimitiveType.Cube, "WallNorth", rt, new Vector3(cxm, wallY, 2.35f), new Vector3(len, wallH, 0.3f), wallMat, true, null);
-        Prim(PrimitiveType.Cube, "WallSouth", rt, new Vector3(cxm, wallY, 5.65f), new Vector3(len, wallH, 0.3f), wallMat, true, null);
-        Prim(PrimitiveType.Cube, "Ceiling", rt, new Vector3(cxm, 3.4f, 4f), new Vector3(len, 0.2f, 3.6f), ceilMat, true, null);
-        Prim(PrimitiveType.Cube, "PitFloor", rt, new Vector3(cxm, PitFloorY - 0.1f, 4f), new Vector3(len, 0.2f, 3.0f), darkMat, true, null);
+        Prim(PrimitiveType.Cube, "WallNorth", rt, new Vector3(cxm, wallY, 2.37f), new Vector3(len, wallH, 0.3f), wallMat, true, null);
+        Prim(PrimitiveType.Cube, "WallSouth", rt, new Vector3(cxm, wallY, 5.63f), new Vector3(len, wallH, 0.3f), wallMat, true, null);
+        Prim(PrimitiveType.Cube, "Ceiling", rt, new Vector3(cxm, 3.39f, 4f), new Vector3(len, 0.22f, 3.6f), ceilMat, true, null);
+        Prim(PrimitiveType.Cube, "PitFloor", rt, new Vector3(cxm, PitFloorY - 0.1f, 4f), new Vector3(len, 0.2f, 3.06f), darkMat, true, null);
 
         // the safe floors: entry (flush with the corridor), three platforms, the room's landing
         float[] xs = { 28.2f, 31.6f, 35.2f, 38.8f };
@@ -45,7 +46,8 @@ public static partial class SalazarInstaller
         for (int i = 0; i < 4; i++)
         {
             float cx = xs[i] + ls[i] * 0.5f;
-            Prim(PrimitiveType.Cube, names[i], rt, new Vector3(cx, -0.25f, 4f), new Vector3(ls[i], 0.5f, 3.0f), floorMat, true, null);
+            float topDrop = i == 0 ? 0.004f : 0f;                // the entry floor is 4 mm lower than the corridor's sill: no shared plane at the join
+            Prim(PrimitiveType.Cube, names[i], rt, new Vector3(cx, -0.25f - topDrop, 4f), new Vector3(ls[i], 0.5f, 3.06f), floorMat, true, null);
             if (i > 0)
             {
                 Prim(PrimitiveType.Cylinder, names[i] + "_Column", rt, new Vector3(cx, (PitFloorY - 0.5f) * 0.5f - 0.25f, 4f), new Vector3(0.9f, (-0.5f - PitFloorY) * 0.5f, 0.9f), darkMat, false, null);

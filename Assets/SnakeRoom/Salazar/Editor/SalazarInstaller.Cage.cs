@@ -13,6 +13,7 @@ using UnityEngine.XR.Interaction.Toolkit.Interactables;
 public static partial class SalazarInstaller
 {
     const string CageName = "SalazarBookCage";
+    const float CageHeight = 1.6f;
 
     static void BuildCage(Scene scene, Material glowTemplate)
     {
@@ -59,13 +60,14 @@ public static partial class SalazarInstaller
         var parts = new GameObject("Parts");
         parts.transform.SetParent(root.transform, false);
         var pt = parts.transform;
-        float cx = bp.x, cz = bp.z, baseY = bp.y - 0.3f;       // cage floor = just under the book (the book stand's top)
+        // V4: the cage is built around the PARTS origin (cage centre, on the floor). SalazarCage.Relocate moves "Parts" to the real book at run time.
+        float cx = 0f, cz = 0f, baseY = 0f;
 
         // ---- the cage (Animator on "Cage"; the two door leaves and the cap move)
         var cage = new GameObject("Cage");
         cage.transform.SetParent(pt, false);
         cage.transform.localPosition = new Vector3(cx, baseY, cz);
-        const float R = 0.52f, H = 1.0f;
+        const float R = 0.55f, H = CageHeight;
         Prim(PrimitiveType.Cylinder, "BaseDisc", cage.transform, new Vector3(0f, 0.015f, 0f), new Vector3(R * 2.5f, 0.015f, R * 2.5f), metal, true, null);
         Prim(PrimitiveType.Cylinder, "BaseRing", cage.transform, new Vector3(0f, 0.045f, 0f), new Vector3(R * 2.15f, 0.015f, R * 2.15f), gold, false, null);
 
@@ -89,12 +91,30 @@ public static partial class SalazarInstaller
         Prim(PrimitiveType.Sphere, "CapDome", cap.transform, new Vector3(0f, 0.05f, 0f), new Vector3(R * 2.1f, 0.30f, R * 2.1f), metal, false, null);
         Prim(PrimitiveType.Sphere, "Finial", cap.transform, new Vector3(0f, 0.20f, 0f), new Vector3(0.10f, 0.14f, 0.10f), gold, false, null);
 
+        // ---- the metal lock on the door (falls to the floor and disappears when the cage opens)
+        var pad = new GameObject("Padlock");
+        pad.transform.SetParent(cage.transform, false);
+        pad.transform.localPosition = new Vector3(-R - 0.07f, 0.95f, 0f);
+        Prim(PrimitiveType.Cube, "Hasp", pad.transform, new Vector3(0.06f, 0.02f, 0f), new Vector3(0.025f, 0.07f, 0.22f), gold, false, null);
+        Prim(PrimitiveType.Cube, "Body", pad.transform, new Vector3(0f, -0.03f, 0f), new Vector3(0.11f, 0.17f, 0.15f), bronze, false, null);
+        Prim(PrimitiveType.Cube, "FrontPlate", pad.transform, new Vector3(-0.058f, -0.03f, 0f), new Vector3(0.012f, 0.13f, 0.11f), gold, false, null);
+        Prim(PrimitiveType.Cube, "Keyhole", pad.transform, new Vector3(-0.066f, -0.04f, 0f), new Vector3(0.008f, 0.05f, 0.015f), metal, false, null);
+        Prim(PrimitiveType.Sphere, "KeyholeRound", pad.transform, new Vector3(-0.066f, -0.01f, 0f), new Vector3(0.012f, 0.03f, 0.03f), metal, false, null);
+        Prim(PrimitiveType.Cylinder, "ShackleL", pad.transform, new Vector3(0f, 0.115f, -0.05f), new Vector3(0.022f, 0.045f, 0.022f), metal, false, null);
+        Prim(PrimitiveType.Cylinder, "ShackleR", pad.transform, new Vector3(0f, 0.115f, 0.05f), new Vector3(0.022f, 0.045f, 0.022f), metal, false, null);
+        Prim(PrimitiveType.Cylinder, "ShackleTop", pad.transform, new Vector3(0f, 0.16f, 0f), new Vector3(0.022f, 0.052f, 0.022f), metal, false, new Vector3(90f, 0f, 0f));
+        var padBox = pad.AddComponent<BoxCollider>();
+        padBox.center = new Vector3(0f, 0.02f, 0f);
+        padBox.size = new Vector3(0.13f, 0.30f, 0.17f);
+        var padRb = pad.AddComponent<Rigidbody>();
+        padRb.isKinematic = true;                       // switched on by SalazarCage when the cage opens
+
         var anim = cage.AddComponent<Animator>();
         anim.runtimeAnimatorController = controller;
         anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
 
         // ---- the crystal stand (west of the cage; the player stands in front of it)
-        float sx = cx - 2.5f;
+        float sx = cx - 3.0f;
         var stand = new GameObject("CrystalStand");
         stand.transform.SetParent(pt, false);
         stand.transform.localPosition = new Vector3(sx, 0f, cz);
@@ -108,7 +128,7 @@ public static partial class SalazarInstaller
         // ---- the crystal (grab with the grip, charge with the trigger, throw)
         var cGo = new GameObject("CageCrystal");
         cGo.transform.SetParent(pt, false);
-        cGo.transform.localPosition = new Vector3(sx, 1.00f, cz);
+        cGo.transform.localPosition = new Vector3(sx, 1.00f, cz);      // SalazarCage.Relocate sets the real place at run time
         cGo.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);       // lies along x, pointing at the cage
         var cBody = CrystalMesh("Body", cGo.transform, meshCrystal, emerald);
         var cBox = cGo.AddComponent<BoxCollider>();
@@ -128,14 +148,14 @@ public static partial class SalazarInstaller
 
         // ---- three lock crystals on bronze posts (between the stand and the cage, easy to hit)
         var locks = new SalazarLock[3];
-        float[] ang = { 125f, 180f, 235f };
+        float[] ang = { 142f, 180f, 218f };
         for (int i = 0; i < 3; i++)
         {
-            Vector2 p = Ring(1.5f, ang[i]);
+            Vector2 p = Ring(1.5f, ang[i]);          // SalazarCage.Relocate may move the posts if something stands there
             var post = new GameObject("LockPost_" + i);
             post.transform.SetParent(pt, false);
             post.transform.localPosition = new Vector3(cx + p.x, 0f, cz + p.y);
-            Prim(PrimitiveType.Cylinder, "Foot", post.transform, new Vector3(0f, 0.04f, 0f), new Vector3(0.40f, 0.04f, 0.40f), metal, true, null);
+            Prim(PrimitiveType.Cylinder, "Foot", post.transform, new Vector3(0f, 0.04f, 0f), new Vector3(0.32f, 0.04f, 0.32f), metal, true, null);
             Prim(PrimitiveType.Cylinder, "Shaft", post.transform, new Vector3(0f, 0.55f, 0f), new Vector3(0.14f, 0.50f, 0.14f), bronze, true, null);
             Prim(PrimitiveType.Cylinder, "Cup", post.transform, new Vector3(0f, 1.07f, 0f), new Vector3(0.28f, 0.03f, 0.28f), gold, false, null);
             var lg = new GameObject("LockCrystal_" + i);
@@ -170,6 +190,10 @@ public static partial class SalazarInstaller
         sc2.locks = locks;
         sc2.crystal = crystal;
         sc2.testSpot = spot.transform;
+        sc2.stand = stand.transform;
+        sc2.padlock = pad.transform;
+        sc2.posts = new Transform[3];
+        for (int i = 0; i < 3; i++) sc2.posts[i] = locks[i].transform.parent;
         Debug.Log(Tag + " CAGE built under \"" + bookParent.name + "\" around the book at local " + bp.ToString("0.00") + " (cage root: " + CageName + ").");
     }
 
@@ -301,10 +325,10 @@ public static partial class SalazarInstaller
         return new AnimationCurve(new Keyframe(0f, from, 0f, 0f), new Keyframe(len * 0.6f, Mathf.Lerp(from, to, 0.85f)), new Keyframe(len, to, 0f, 0f));
     }
 
-    // the cap first rises (during the open) and returns to its starting height on close; its starting height is the cage height (1.0 m)
+    // the cap first rises (during the open) and returns to its starting height on close; its starting height is the cage height
     static AnimationCurve CapCurve(bool open)
     {
-        const float h = 1.0f;
+        const float h = CageHeight;
         float from = open ? h : h + 0.3f, to = open ? h + 0.3f : h;
         return new AnimationCurve(new Keyframe(0f, from, 0f, 0f), new Keyframe(0.8f, Mathf.Lerp(from, to, 0.9f)), new Keyframe(1.4f, to, 0f, 0f));
     }
@@ -341,6 +365,9 @@ public static partial class SalazarInstaller
             }
         }
         if (cage.parts == null) { Debug.LogError("[Salazar] VERIFY CAGE: \"parts\" not assigned."); problems++; }
+        if (cage.padlock == null || cage.padlock.GetComponent<Rigidbody>() == null || cage.padlock.GetComponent<Collider>() == null) { Debug.LogError("[Salazar] VERIFY CAGE: the metal lock (padlock with Rigidbody + collider) is missing."); problems++; }
+        if (cage.stand == null || cage.posts == null || cage.posts.Length != 3 || System.Array.IndexOf(cage.posts, null) >= 0) { Debug.LogError("[Salazar] VERIFY CAGE: the crystal stand or the 3 lock posts are not linked (they are placed around the real book at run time)."); problems++; }
+        if (cage.crystal != null && cage.crystal.grab != null && cage.crystal.grab.throwOnDetach == false) { Debug.LogError("[Salazar] VERIFY CAGE: the crystal does not fly when released (throwOnDetach off)."); problems++; }
         if (problems == before) Debug.Log("[Salazar] VERIFY CAGE: OK (cage, 3 locks, crystal, Animator with 2 clips). Behaviour must still be tested in Play mode and on the headset.");
     }
 }

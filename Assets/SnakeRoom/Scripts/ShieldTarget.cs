@@ -52,6 +52,13 @@ public class ShieldTarget : SpellTarget
     [Tooltip("True while a hand holds the lifted shield (SalazarShieldGrab sets it). The wand then does not move the shield.")]
     public bool gripHeld;
 
+    [Header("Final polish V4: placing the shield with the hands (set by SalazarShieldGrab in a headset)")]
+    [Tooltip("On: the lifted shield floats within arm's reach of the controller and does NOT land by itself near the pedestal; the player puts it into the pedestal's socket by hand.")]
+    public bool handPlacement;
+    public float handReach = 0.7f;
+    public string handLiftedMessage = "המגן באוויר ובהישג יד! אחזו בו בלחצן האחיזה והניחו אותו על המעמד המואר";
+    bool m_LeviosaAim, m_ManualAim;
+
     bool m_Carried;
     float m_Hold = 3f;
     Vector3 m_CarryVelocity;
@@ -249,6 +256,7 @@ public class ShieldTarget : SpellTarget
         }
         if (IsPlaced)
         {
+            m_LeviosaAim = true;
             if (!IsAiming)
             {
                 IsAiming = true;
@@ -278,7 +286,7 @@ public class ShieldTarget : SpellTarget
         var wand = Wand.Instance;
         if (wand != null)
             wand.Haptic(0.4f, 0.12f);
-        Say(liftedMessage, 4f);
+        Say(handPlacement && !string.IsNullOrEmpty(handLiftedMessage) ? handLiftedMessage : liftedMessage, 4f);
     }
 
     /// <summary>Final polish: the hand put the lifted shield into the pedestal's socket: it lands exactly like after the wand's carry.</summary>
@@ -290,6 +298,20 @@ public class ShieldTarget : SpellTarget
         gripHeld = false;
         StartCoroutine(Fly(0.35f));
         return true;
+    }
+
+    /// <summary>Final polish V4: a hand holds the handle of the PLACED shield (on) or let it go (off). While it is held, the shield aims (the same aiming that a second Leviosa switches on);
+    /// letting go ends the aiming again, unless Leviosa switched it on. The grab itself never moves the shield: the snake's light logic turns it (AimVisual).</summary>
+    public void ManualAim(bool on)
+    {
+        if (!IsPlaced) return;
+        m_ManualAim = on;
+        if (on)
+        {
+            if (!IsAiming) { IsAiming = true; HideMessage(); }
+        }
+        else if (!m_LeviosaAim)
+            IsAiming = false;
     }
 
     /// <summary>Final polish: the hand let the shield go somewhere else: the wand carries it again from where it is.</summary>
@@ -311,7 +333,9 @@ public class ShieldTarget : SpellTarget
         // Aim help: when the wand points near the pedestal, the shield's distance slides to the pedestal's distance, so it is easy to put it there.
         Vector3 toSpot = placePoint.position - origin;
         float along = Vector3.Dot(toSpot, dir);
-        if (along > 0.5f && (toSpot - dir * along).magnitude < assistRadius)
+        if (handPlacement)
+            m_Hold = Mathf.MoveTowards(m_Hold, handReach, 1.8f * dt);          // V4: the shield comes within arm's reach, so a hand can take it
+        else if (along > 0.5f && (toSpot - dir * along).magnitude < assistRadius)
             m_Hold = Mathf.MoveTowards(m_Hold, Mathf.Clamp(along, holdRange.x, holdRange.y), 3.5f * dt);
         Vector3 target = origin + dir * m_Hold + Vector3.up * (Mathf.Sin(Time.time * 2.1f) * 0.03f);
         // stay inside the room, above the floor
@@ -337,7 +361,7 @@ public class ShieldTarget : SpellTarget
                 transform.rotation = Quaternion.Slerp(transform.rotation, want, 1f - Mathf.Exp(-6f * dt));
             }
         }
-        if (Vector3.Distance(transform.position, placePoint.position) < captureRadius)
+        if (!handPlacement && Vector3.Distance(transform.position, placePoint.position) < captureRadius)
         {
             m_Carried = false;
             var wand = Wand.Instance;
@@ -421,6 +445,7 @@ public class ShieldTarget : SpellTarget
         m_Flying = false;
         IsPlaced = false;
         IsAiming = false;
+        m_LeviosaAim = m_ManualAim = false;
         transform.SetPositionAndRotation(m_HomePosition, m_HomeRotation);
         m_RimProgress = 0f;
         if (glow != null)

@@ -211,6 +211,7 @@ public class SalazarPuzzle : MonoBehaviour
         switch (s)
         {
             case Step.Ice:
+                ClearEarlierTasks();
                 chest.Open();
                 ice.Armed = true;
                 Say(msgEnter);
@@ -450,7 +451,27 @@ public class SalazarPuzzle : MonoBehaviour
             f.hintMessage = "";
             if (f.water != null) f.Freeze(f.water.bounds.center);
         }
-        if (GameHUD.Instance != null && GameHUD.Instance.HasObjective("sr6e_17_1")) GameHUD.Instance.CompleteObjective("sr6e_17_1");
+        ClearEarlierTasks();
+    }
+
+    /// <summary>
+    /// V4: when the treasure room starts (also after a test jump) no task of the earlier rooms may stay in the HUD: the water-freezing task, the
+    /// original room's steps (ids "sr6e_...") and the cage / abyss tasks are completed (green, struck through, then they leave the list).
+    /// </summary>
+    void ClearEarlierTasks()
+    {
+        var h = GameHUD.Instance;
+        if (h == null) return;
+        int n = 0;
+        foreach (var id in new[] { "salazar_cage", "salazar_abyss" })
+            if (h.HasObjective(id)) { h.CompleteObjective(id); n++; }
+        for (int i = 0; i < 20; i++)
+            for (int g = 0; g < 8; g++)
+            {
+                string id = "sr6e_" + i + "_" + g;
+                if (h.HasObjective(id)) { h.CompleteObjective(id); n++; }
+            }
+        if (n > 0) Debug.Log("[Salazar] " + n + " task(s) of the earlier rooms were completed in the HUD.");
     }
 
     /// <summary>Writes to the Console where the player is and where every part of the puzzle is, and whether the camera really sees it.</summary>

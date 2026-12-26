@@ -25,7 +25,7 @@ public static partial class SalazarInstaller
     const string RootName = "SalazarLegacy";
     const string LayerName = "SalazarKey";
     const string LayerAsset = "Assets/XRI/Settings/Resources/InteractionLayerSettings.asset";
-    const string Tag = "[FINAL POLISH INSTALL V3]";
+    const string Tag = "[FINAL POLISH INSTALL V4]";
     const string CorMat = "Assets/SnakeRoom/Materials/Stage16/";   // the corridor's own materials
 
     static readonly Color Green = new Color(0.36f, 0.82f, 0.52f, 1f);     // soft Slytherin green (not neon)
@@ -165,6 +165,7 @@ public static partial class SalazarInstaller
         keyGo.transform.SetParent(rt, false);
         keyGo.transform.localPosition = new Vector3(cx, 0.66f, cz);
         keyGo.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
+        keyGo.transform.localScale = Vector3.one * 1.3f;                   // a clear, chunky key
         var keyRb = keyGo.AddComponent<Rigidbody>();
         keyRb.mass = 0.15f;
         keyRb.interpolation = RigidbodyInterpolation.Interpolate;
@@ -199,22 +200,27 @@ public static partial class SalazarInstaller
 
         // ---- 2. the altar with the socket, next to the exit door (south of it). Waist height.
         const float ax = 34.95f, az = 5.5f;
-        Prim(PrimitiveType.Cube, "Altar", rt, new Vector3(ax, 0.42f, az), new Vector3(0.6f, 0.84f, 0.8f), darkMat, true, null);
-        Prim(PrimitiveType.Cube, "AltarCap", rt, new Vector3(ax, 0.865f, az), new Vector3(0.7f, 0.05f, 0.9f), stoneMat, false, null);
-        Prim(PrimitiveType.Cube, "AltarTrim", rt, new Vector3(ax, 0.82f, az), new Vector3(0.64f, 0.03f, 0.84f), brassMat, false, null);
+        Prim(PrimitiveType.Cube, "Altar", rt, new Vector3(ax, 0.42f, az), new Vector3(0.42f, 0.84f, 0.42f), darkMat, true, null);            // a slim stone pedestal (not a table)
+        Prim(PrimitiveType.Cube, "AltarCap", rt, new Vector3(ax, 0.865f, az), new Vector3(0.52f, 0.05f, 0.52f), stoneMat, false, null);
+        Prim(PrimitiveType.Cube, "AltarTrim", rt, new Vector3(ax, 0.80f, az), new Vector3(0.46f, 0.03f, 0.46f), brassMat, false, null);
+        // the key slot: a bronze lock housing with a gold face plate and a dark key slot; the key's tip goes in from the south (+z side) towards the north
+        Prim(PrimitiveType.Cube, "SlotHousing", rt, new Vector3(ax, 0.98f, az - 0.16f), new Vector3(0.22f, 0.19f, 0.16f), brassMat, false, null);
+        Prim(PrimitiveType.Cube, "SlotPlate", rt, new Vector3(ax, 0.98f, az - 0.077f), new Vector3(0.18f, 0.15f, 0.012f), goldMat, false, null);
+        Prim(PrimitiveType.Cube, "SlotHole", rt, new Vector3(ax, 0.965f, az - 0.0705f), new Vector3(0.12f, 0.022f, 0.006f), darkBronzeMat, false, null);
+        Prim(PrimitiveType.Cylinder, "SlotHoleRound", rt, new Vector3(ax - 0.062f, 0.965f, az - 0.0705f), new Vector3(0.036f, 0.004f, 0.036f), darkBronzeMat, false, new Vector3(90f, 0f, 0f));
         var socketGo = new GameObject("KeySocket");
         socketGo.transform.SetParent(rt, false);
-        socketGo.transform.localPosition = new Vector3(ax, 0.97f, az);
+        socketGo.transform.localPosition = new Vector3(ax, 0.965f, az + 0.02f);
         socketGo.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
         var sc = socketGo.AddComponent<SphereCollider>();
         sc.isTrigger = true;
-        sc.radius = 0.16f;
+        sc.radius = 0.13f;
         var socket = socketGo.AddComponent<XRSocketInteractor>();
         socket.interactionLayers = socketMask;
         socket.showInteractableHoverMeshes = false;
         var socketGlowGo = new GameObject("SocketGlow");
         socketGlowGo.transform.SetParent(rt, false);
-        socketGlowGo.transform.localPosition = new Vector3(ax, 0.9f, az);
+        socketGlowGo.transform.localPosition = new Vector3(ax, 0.895f, az + 0.12f);
         var socketGlow = AddGlow(socketGlowGo.transform, "Glow", Vector3.zero, 0.5f, true, false, glowMat, Green, 1.3f, 4f);
         socketGlowGo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
 
@@ -258,15 +264,20 @@ public static partial class SalazarInstaller
         // two coiled snakes round the rim, heads facing each other near the top
         MakeSnake(wh, "SnakeA", 200f, 350f, 0.55f, snakeMat, goldMat, 1f);
         MakeSnake(wh, "SnakeB", 340f - 180f, 10f, 0.55f, snakeMat, goldMat, 1f);
-        // four brass handles (a hand can hold any of them) - these are the wheel's only colliders
+        // four gold grip bars on the spokes (a hand can hold any of them) - these are the wheel's only colliders. Each one has a soft green glow while the wheel is free.
+        var handleGlows = new SalazarGlow[4];
         for (int i = 0; i < 4; i++)
         {
-            float th = (45f + 90f * i) * Mathf.Deg2Rad;
-            var hp = new Vector3(0.36f * Mathf.Cos(th), 0.36f * Mathf.Sin(th), 0.1f);
-            Prim(PrimitiveType.Cylinder, "HandleStem" + i, wh, new Vector3(hp.x, hp.y, 0.06f), new Vector3(0.03f, 0.03f, 0.03f), brassMat, false, new Vector3(90f, 0f, 0f));
-            var hk = Prim(PrimitiveType.Sphere, "Handle" + i, wh, hp, new Vector3(0.11f, 0.11f, 0.11f), goldMat, true, null);
-            var hc = hk.GetComponent<SphereCollider>();
-            if (hc != null) hc.radius = 0.6f;                               // a forgiving grab area
+            float deg = 45f + 90f * i;
+            float th = deg * Mathf.Deg2Rad;
+            var hp = new Vector3(0.40f * Mathf.Cos(th), 0.40f * Mathf.Sin(th), 0.11f);
+            Prim(PrimitiveType.Cylinder, "HandleStemA" + i, wh, new Vector3(hp.x, hp.y, 0.06f) - new Vector3(-Mathf.Sin(th), Mathf.Cos(th), 0f) * 0.06f, new Vector3(0.026f, 0.03f, 0.026f), brassMat, false, new Vector3(90f, 0f, 0f));
+            Prim(PrimitiveType.Cylinder, "HandleStemB" + i, wh, new Vector3(hp.x, hp.y, 0.06f) + new Vector3(-Mathf.Sin(th), Mathf.Cos(th), 0f) * 0.06f, new Vector3(0.026f, 0.03f, 0.026f), brassMat, false, new Vector3(90f, 0f, 0f));
+            // the bar lies along the rim (tangent): a cylinder's axis is Y, so it is turned to point along the tangent
+            var bar = Prim(PrimitiveType.Cylinder, "Handle" + i, wh, hp, new Vector3(0.045f, 0.085f, 0.045f), goldMat, true, new Vector3(0f, 0f, deg));
+            var cap = bar.GetComponent<CapsuleCollider>();
+            if (cap != null) { cap.radius = 1.1f; cap.height = 2.4f; }   // a forgiving grab area (in the bar's own scale)
+            handleGlows[i] = AddGlow(wh, "HandleGlow" + i, hp + new Vector3(0f, 0f, 0.02f), 0.2f, false, true, glowMat, new Color(0.35f, 1f, 0.6f, 1f), 0f, 0f);
         }
         var hinge = wheelGo.AddComponent<HingeJoint>();
         hinge.axis = Vector3.forward;                      // the wheel turns in the plane of the wall
@@ -285,6 +296,7 @@ public static partial class SalazarInstaller
         wheel.gears = new[] { gearA, gearB };
         wheel.gearRatio = new[] { -1.6f, 2.0f };
         wheel.door = exitDoor;
+        wheel.handleGlows = handleGlows;
 
         // ---- the conductor
         var spot = new GameObject("TestSpot");
@@ -334,7 +346,7 @@ public static partial class SalazarInstaller
     }
 
     [MenuItem("Tools/Basilisk/Final Polish/Show installer version")]
-    public static void ShowVersion() { Debug.Log(Tag + " This is the V3 installer (cage, shield, abyss, audio, window)."); }
+    public static void ShowVersion() { Debug.Log(Tag + " This is the V4 installer (cage around the real book, shield by hand, abyss, key slot, wheel, snakes, window, audio)."); }
 
     [MenuItem("Tools/Basilisk/Final Polish/Test/1) Jump to the treasure room (Play mode)")]
     public static void TestJump() { RunTest("jump"); }
@@ -369,7 +381,7 @@ public static partial class SalazarInstaller
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             active = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
         }
-        Debug.Log("[FINAL POLISH VERIFY V3] checking: treasure room, cage, shield, abyss, audio, window");
+        Debug.Log("[FINAL POLISH VERIFY V4] checking: treasure room, cage, shield, abyss, audio, window");
         int problems = 0;
         GameObject root = FindRootObject(active);
         if (root == null) { Debug.LogError("[Salazar] VERIFY: the root \"" + RootName + "\" is not in the scene. Run the installer."); return; }
@@ -438,6 +450,16 @@ public static partial class SalazarInstaller
         bool inBuild = false;
         foreach (var bs in EditorBuildSettings.scenes) if (bs.enabled && bs.path == ScenePath) inBuild = true;
         if (!inBuild) Debug.LogWarning("[Salazar] VERIFY (warning): the scene " + ScenePath + " is not in the Build Settings.");
+        // V4 checks: leftovers removed, real snake meshes, wheel grip glows, key slot
+        foreach (var leftover in new[] { "StandA", "StandB", "GobletBowl", "OldBook" })
+            if (FindDeep(root.transform, leftover) != null) { Debug.LogError("[Salazar] VERIFY: the decoration \"" + leftover + "\" (useless stand) is still in the room. Run Install All again."); problems++; }
+        int snakeMeshes = 0;
+        foreach (var mf in root.GetComponentsInChildren<MeshFilter>(true))
+            if ((mf.name == "SnakeA" || mf.name == "SnakeB" || mf.name.StartsWith("ReliefSnake")) && mf.sharedMesh != null && mf.sharedMesh.vertexCount > 200) snakeMeshes++;
+        Debug.Log("[Salazar] VERIFY: snake bodies built as one continuous mesh each: " + snakeMeshes + " (expected 4: 2 on the wheel, 2 reliefs)");
+        if (snakeMeshes != 4) { Debug.LogError("[Salazar] VERIFY: the snakes are not the new continuous meshes."); problems++; }
+        if (puzzle != null && puzzle.wheel != null && (puzzle.wheel.handleGlows == null || puzzle.wheel.handleGlows.Length != 4)) { Debug.LogError("[Salazar] VERIFY: the wheel's 4 grip glows are missing."); problems++; }
+        if (FindDeep(root.transform, "SlotHousing") == null) { Debug.LogError("[Salazar] VERIFY: the key slot housing is missing."); problems++; }
         VerifyAbyss(ref problems);
         VerifyAudio(ref problems);
         VerifyWindow(ref problems);
@@ -595,10 +617,10 @@ public static partial class SalazarInstaller
 
         // a runner carpet from the entrance to the exit door
         // (the carpet runs from the room's doorway to the exit door; the corridor's own runners end before the collapsed segment)
-        Prim(PrimitiveType.Cube, "Carpet", room, new Vector3(31.9f, 0.013f, 4.0f), new Vector3(7.2f, 0.02f, 1.6f), carpet, false, null);
-        Prim(PrimitiveType.Cube, "CarpetTrimN", room, new Vector3(31.8f, 0.016f, 3.18f), new Vector3(7.0f, 0.012f, 0.03f), gold, false, null);
-        Prim(PrimitiveType.Cube, "CarpetTrimS", room, new Vector3(31.8f, 0.016f, 4.82f), new Vector3(7.0f, 0.012f, 0.03f), gold, false, null);
-        Prim(PrimitiveType.Cube, "Threshold", room, new Vector3(28.35f, 0.012f, 4.0f), new Vector3(0.3f, 0.02f, 1.6f), gold, false, null);
+        Prim(PrimitiveType.Cube, "Carpet", room, new Vector3(32.0f, 0.013f, 4.0f), new Vector3(7.0f, 0.02f, 1.6f), carpet, false, null);          // starts at x 28.5: it never overlaps the threshold
+        Prim(PrimitiveType.Cube, "CarpetTrimN", room, new Vector3(32.0f, 0.016f, 3.17f), new Vector3(7.0f, 0.012f, 0.03f), gold, false, null);
+        Prim(PrimitiveType.Cube, "CarpetTrimS", room, new Vector3(32.0f, 0.016f, 4.83f), new Vector3(7.0f, 0.012f, 0.03f), gold, false, null);
+        Prim(PrimitiveType.Cube, "Threshold", room, new Vector3(28.35f, 0.011f, 4.0f), new Vector3(0.3f, 0.02f, 1.6f), gold, false, null);
 
         // four stone pillars (bronze rings, a plain capital) and two oak ceiling beams
         float[] px = { 30.4f, 34.2f };
@@ -647,26 +669,11 @@ public static partial class SalazarInstaller
             rl.localPosition = new Vector3(35.46f, 2.2f, zr);
             rl.localRotation = Quaternion.Euler(0f, -90f, 0f);
             Prim(PrimitiveType.Cube, "ReliefPlate", rl, new Vector3(0f, 0f, 0.005f), new Vector3(0.7f, 1.7f, 0.02f), dark, false, null);
-            for (int i = 0; i < 14; i++)
-            {
-                float u = i / 13f;
-                Prim(PrimitiveType.Sphere, "Scale" + i, rl, new Vector3(0.2f * Mathf.Sin(u * 9f), -0.72f + 1.4f * u, 0.04f), Vector3.one * Mathf.Lerp(0.05f, 0.1f, u), snake, false, null);
-            }
-            Prim(PrimitiveType.Sphere, "Head", rl, new Vector3(0.1f, 0.7f, 0.045f), new Vector3(0.15f, 0.11f, 0.09f), snake, false, null);
-            Prim(PrimitiveType.Sphere, "EyeA", rl, new Vector3(0.14f, 0.74f, 0.085f), Vector3.one * 0.025f, gold, false, null);
-            Prim(PrimitiveType.Sphere, "EyeB", rl, new Vector3(0.14f, 0.66f, 0.085f), Vector3.one * 0.025f, gold, false, null);
+            System.Func<float, Vector3> rp = u => new Vector3(0.19f * Mathf.Sin(u * 9.5f) * (0.35f + 0.65f * u), -0.74f + 1.46f * u, 0.05f);
+            AddSnake(rl, "ReliefSnake" + (zr < 4f ? "A" : "B"), rp, 0.045f, snake, gold, 90);
         }
 
-        // a gold goblet on a stone stand near the entrance, and an old green book on another
-        Prim(PrimitiveType.Cube, "StandA", room, new Vector3(29.8f, 0.4f, 2.4f), new Vector3(0.5f, 0.8f, 0.5f), dark, true, null);
-        Prim(PrimitiveType.Cube, "StandACap", room, new Vector3(29.8f, 0.82f, 2.4f), new Vector3(0.62f, 0.05f, 0.62f), stone, false, null);
-        Prim(PrimitiveType.Cylinder, "GobletBase", room, new Vector3(29.8f, 0.86f, 2.4f), new Vector3(0.14f, 0.015f, 0.14f), gold, false, null);
-        Prim(PrimitiveType.Cylinder, "GobletStem", room, new Vector3(29.8f, 0.96f, 2.4f), new Vector3(0.03f, 0.08f, 0.03f), gold, false, null);
-        Prim(PrimitiveType.Sphere, "GobletBowl", room, new Vector3(29.8f, 1.07f, 2.4f), new Vector3(0.17f, 0.15f, 0.17f), gold, false, null);
-        Prim(PrimitiveType.Cube, "StandB", room, new Vector3(29.8f, 0.4f, 5.6f), new Vector3(0.5f, 0.8f, 0.5f), dark, true, null);
-        Prim(PrimitiveType.Cube, "StandBCap", room, new Vector3(29.8f, 0.82f, 5.6f), new Vector3(0.62f, 0.05f, 0.62f), stone, false, null);
-        Prim(PrimitiveType.Cube, "OldBook", room, new Vector3(29.8f, 0.875f, 5.6f), new Vector3(0.28f, 0.05f, 0.2f), cloth, false, null);
-        Prim(PrimitiveType.Cube, "OldBookPages", room, new Vector3(29.8f, 0.875f, 5.6f), new Vector3(0.265f, 0.04f, 0.19f), gold, false, null);
+        // (V4: the decorative goblet stand and the old-book stand near the entrance were removed: they had no function and looked like levers)
 
         // treasure dressing: two oak crates with bronze straps, and little heaps of gold coins
         foreach (var c in new[] { new Vector3(35.0f, 0.2f, 0.6f), new Vector3(29.1f, 0.2f, 7.4f) })
@@ -696,29 +703,16 @@ public static partial class SalazarInstaller
         return g;
     }
 
-    /// <summary>A stylised snake coiled round the rim: a chain of dark-green rounded scales that thicken towards a small, flat head with two gold eyes.</summary>
+    /// <summary>A real snake coiled round the rim (V4): one continuous curved body that is thin at the tail, thick in the middle, with a neck and a wide flat head with two gold eyes.</summary>
     static void MakeSnake(Transform parent, string name, float fromDeg, float toDeg, float radius, Material skin, Material eyes, float dir)
     {
-        var sn = new GameObject(name).transform;
-        sn.SetParent(parent, false);
-        int n = 16;
-        for (int i = 0; i < n; i++)
+        System.Func<float, Vector3> path = u =>
         {
-            float u = i / (float)(n - 1);
             float th = Mathf.Lerp(fromDeg, toDeg, u) * Mathf.Deg2Rad;
-            float r = Mathf.Lerp(0.022f, 0.05f, Mathf.SmoothStep(0f, 1f, u));
-            var p = new Vector3(radius * Mathf.Cos(th), radius * Mathf.Sin(th), 0.035f + 0.012f * Mathf.Sin(u * 12f));
-            Prim(PrimitiveType.Sphere, "Scale" + i, sn, p, Vector3.one * r * 2f, skin, false, null);
-        }
-        float te = toDeg * Mathf.Deg2Rad;
-        Vector3 hp = new Vector3(radius * Mathf.Cos(te), radius * Mathf.Sin(te), 0.04f);
-        Vector3 tangent = new Vector3(-Mathf.Sin(te), Mathf.Cos(te), 0f);
-        var head = Prim(PrimitiveType.Sphere, "Head", sn, hp + tangent * 0.05f, new Vector3(0.13f, 0.075f, 0.085f), skin, false, null);
-        head.transform.localRotation = Quaternion.LookRotation(Vector3.forward, tangent) * Quaternion.Euler(0f, 0f, 0f);
-        head.transform.localRotation = Quaternion.FromToRotation(Vector3.right, tangent);
-        Vector3 side = Vector3.Cross(tangent, Vector3.forward).normalized;
-        Prim(PrimitiveType.Sphere, "EyeA", sn, hp + tangent * 0.085f + side * 0.025f + Vector3.forward * 0.03f, Vector3.one * 0.022f, eyes, false, null);
-        Prim(PrimitiveType.Sphere, "EyeB", sn, hp + tangent * 0.085f - side * 0.025f + Vector3.forward * 0.03f, Vector3.one * 0.022f, eyes, false, null);
+            float r = radius + 0.022f * Mathf.Sin(u * Mathf.PI * 5f) * (1f - u * 0.6f);         // gentle S-waves, calmer near the head
+            return new Vector3(r * Mathf.Cos(th), r * Mathf.Sin(th), 0.05f);
+        };
+        AddSnake(parent, name, path, 0.034f, skin, eyes, 80);
     }
 
     static void Sconce(Transform parent, Vector3 flamePos, Vector3 intoRoom, Material bronze, Material flame, Material glow)

@@ -8,7 +8,7 @@ public class SalazarExitDoor : MonoBehaviour
 {
     public Transform leafLeft;
     public Transform leafRight;
-    public float openAngle = 95f;
+    public float openAngle = 90f;               // exactly 90: an open leaf lies parallel to the alcove wall (a tilted leaf cuts into the wall and flickers)
     public float seconds = 2.4f;
 
     float m_T, m_Goal;
@@ -28,6 +28,8 @@ public class SalazarExitDoor : MonoBehaviour
         Apply();
     }
 
+    float m_Applied = -1f;
+
     public void CloseNow()
     {
         m_Goal = 0f;
@@ -44,6 +46,8 @@ public class SalazarExitDoor : MonoBehaviour
 
     void Apply()
     {
+        if (Mathf.Approximately(m_T, m_Applied)) return;                 // a door that is still is never written to again
+        m_Applied = m_T;
         float s = Mathf.SmoothStep(0f, 1f, m_T);
         if (leafLeft != null) leafLeft.localRotation = Quaternion.Euler(0f, openAngle * s, 0f);
         if (leafRight != null) leafRight.localRotation = Quaternion.Euler(0f, -openAngle * s, 0f);

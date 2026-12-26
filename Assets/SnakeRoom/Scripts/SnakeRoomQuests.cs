@@ -113,6 +113,8 @@ public class SnakeRoomQuests : MonoBehaviour
     bool m_WasShowingMessage;
 
     // per play (kept over resets)
+    /// <summary>FINAL POLISH V4: set by the book cage. While it returns false the "read the book" task is not shown.</summary>
+    public static System.Func<bool> BookTaskGate;
     bool m_SaidEnter, m_SaidSnake, m_SaidFire, m_SaidStone, m_SaidLearned, m_SaidExit;
     // per attempt (cleared by a reset, so the hint can come again when the situation comes again)
     bool m_SaidGreen, m_SaidLevi, m_BowlSeen, m_LumosSeen;
@@ -400,7 +402,7 @@ public class SnakeRoomQuests : MonoBehaviour
                     break;
                 case 5:
                     done = learned;
-                    want = stone && !dead && m_SaidStone;
+                    want = stone && !dead && m_SaidStone && (BookTaskGate == null || BookTaskGate());   // FINAL POLISH V4: the cage puzzle must be done first
                     break;
                 default:
                     done = learned && !inside;

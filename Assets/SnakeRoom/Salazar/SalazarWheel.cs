@@ -13,6 +13,8 @@ public class SalazarWheel : SalazarItem
     public Transform[] gears;
     public float[] gearRatio;
     public SalazarExitDoor door;
+    [Tooltip("Soft glows on the four grip bars: lit while the wheel is free to turn, so the player sees where to grab.")]
+    public SalazarGlow[] handleGlows;
     public float doneAngle = 120f;
     public float maxAngle = 135f;
     public string lockedMessage = "הגלגל נעול. נראה שחסר מפתח בשקע שליד המזבח.";
@@ -27,6 +29,8 @@ public class SalazarWheel : SalazarItem
     Quaternion[] m_GearRest;
     float m_Want, m_HandPrev, m_Over, m_NextMsg, m_LastTick, m_DebugUntil;
     bool m_HadHand;
+    float m_GearAngle = float.NaN;
+    float m_GlowLevel = -1f;
 
     public float Angle { get { return m_Joint != null ? m_Joint.angle : 0f; } }
     public float Progress { get { return Mathf.Clamp01(Mathf.Abs(Angle) / doneAngle); } }
@@ -42,7 +46,11 @@ public class SalazarWheel : SalazarItem
         Body.linearDamping = 1f;
         Body.angularDamping = 5f;
         Body.maxAngularVelocity = 6f;
+        Body.interpolation = RigidbodyInterpolation.Interpolate;
+        Body.collisionDetectionMode = CollisionDetectionMode.Discrete;
+        Body.sleepThreshold = 0.5f;
         SetLimits(0.5f);
+        FreezeAll(true);                                    // locked: no physics at all, so it cannot tremble
         if (gears != null)
         {
             m_GearRest = new Quaternion[gears.Length];
@@ -51,6 +59,33 @@ public class SalazarWheel : SalazarItem
     }
 
     protected override bool MayReturnHome() { return false; }
+
+    void Start()
+    {
+        IgnoreNeighbours();
+        Invoke(nameof(IgnoreNeighbours), 1.5f);              // objects that switch on a little later
+    }
+
+    /// <summary>The wheel's grip bars must never push against the wall, the pedestal, the door or the key (a depenetration push looks like shaking).</summary>
+    void IgnoreNeighbours()
+    {
+        var mine = GetComponentsInChildren<Collider>(true);
+        var near = Physics.OverlapSphere(transform.position, 1.8f, ~0, QueryTriggerInteraction.Ignore);
+        foreach (var n in near)
+        {
+            if (n == null || n.transform.IsChildOf(transform)) continue;
+            foreach (var m in mine)
+                if (m != null && !m.isTrigger) Physics.IgnoreCollision(m, n, true);
+        }
+    }
+
+    /// <summary>true: the wheel is completely still (all axes frozen). false: it may turn about the hinge axis only.</summary>
+    void FreezeAll(bool all)
+    {
+        if (Body == null) return;
+        Body.constraints = all ? RigidbodyConstraints.FreezeAll : (RigidbodyConstraints.FreezePosition | RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationY);
+        if (all) { Body.linearVelocity = Vector3.zero; Body.angularVelocity = Vector3.zero; }
+    }
 
     void SetLimits(float lo, float hi)
     {
@@ -64,6 +99,7 @@ public class SalazarWheel : SalazarItem
     {
         if (Unlocked) return;
         Unlocked = true;
+        FreezeAll(false);
         SetLimits(maxAngle);
         SalazarFx.Play(transform.position, SalazarFx.Clunk(), 1f);
         Buzz(0.4f, 0.15f);
@@ -74,6 +110,7 @@ public class SalazarWheel : SalazarItem
         if (!Unlocked || Done) return;
         Unlocked = false;
         SetLimits(0.5f);
+        FreezeAll(true);
     }
 
     protected override void OnGrabbed()
@@ -131,14 +168,24 @@ public class SalazarWheel : SalazarItem
         if (gems != null)
             for (int i = 0; i < gems.Length; i++)
                 if (gems[i] != null) gems[i].Set(Unlocked ? Mathf.Clamp01(p * gems.Length - i) : 0f);
-        if (gears != null)
-            for (int i = 0; i < gears.Length; i++)
-                if (gears[i] != null)
-                {
-                    float r = gearRatio != null && i < gearRatio.Length ? gearRatio[i] : -1f;
-                    gears[i].localRotation = m_GearRest[i] * Quaternion.Euler(0f, 0f, a * r);
-                }
-        if (door != null && Unlocked) door.SetProgress(Mathf.Clamp01((p - 0.55f) / 0.45f));
+        if (float.IsNaN(m_GearAngle) || Mathf.Abs(a - m_GearAngle) > 0.02f)         // the gears are written only when the wheel really moved
+        {
+            m_GearAngle = a;
+            if (gears != null)
+                for (int i = 0; i < gears.Length; i++)
+                    if (gears[i] != null)
+                    {
+                        float r = gearRatio != null && i < gearRatio.Length ? gearRatio[i] : -1f;
+                        gears[i].localRotation = m_GearRest[i] * Quaternion.Euler(0f, 0f, a * r);
+                    }
+        }
+        float glowLevel = Unlocked && !Done ? 0.55f : 0f;                          // the grip bars glow while the wheel is free
+        if (!Mathf.Approximately(glowLevel, m_GlowLevel))
+        {
+            m_GlowLevel = glowLevel;
+            if (handleGlows != null) foreach (var g in handleGlows) if (g != null) g.Set(glowLevel);
+        }
+        // (V4) the door does NOT follow the wheel: it opens only when the required rotation is complete
         if (Unlocked && !Done)
         {
             if (Mathf.Abs(a - m_LastTick) >= 12f)
@@ -161,6 +208,8 @@ public class SalazarWheel : SalazarItem
         Done = true;
         float a = Mathf.Clamp(Angle, -maxAngle, maxAngle);
         SetLimits(a - 1f, a + 1f);
+        FreezeAll(true);                                   // finished: the wheel stays exactly where it is
+        if (door != null) door.Open();                     // only now the door opens (an animation that ends and then stays still)
         SalazarFx.Play(transform.position, SalazarFx.Clunk(), 1f);
         if (Wand.Instance != null) Wand.Instance.Sparkle(new Color(0.55f, 1f, 0.7f), 26);
         Buzz(0.7f, 0.25f);
@@ -177,11 +226,13 @@ public class SalazarWheel : SalazarItem
         m_LastTick = 0f;
         m_DebugUntil = 0f;
         m_HadHand = false;
+        FreezeAll(false);
         SetLimits(180f);                                   // free for a moment so the joint may go back to zero
         if (Body != null) { Body.linearVelocity = Vector3.zero; Body.angularVelocity = Vector3.zero; }
         transform.localRotation = m_RestRot;
         if (Body != null) Body.rotation = transform.rotation;
         SetLimits(0.5f);
+        FreezeAll(true);
         SetGrabbable(true);
         if (door != null) door.CloseNow();
     }

@@ -113,6 +113,17 @@ public abstract class SalazarItem : MonoBehaviour
         return p.y < areaMin.y || p.y > areaMax.y || p.x < areaMin.x || p.x > areaMax.x || p.z < areaMin.z || p.z > areaMax.z;
     }
 
+    /// <summary>The starting place was moved (the cage is built around the book where the room put it): remember the new place and go there.</summary>
+    public void SetHome(Vector3 pos, Quaternion rot)
+    {
+        m_HomePos = pos;
+        m_HomeRot = rot;
+        if (m_Holders > 0) return;
+        if (Body != null && !Body.isKinematic) { Body.linearVelocity = Vector3.zero; Body.angularVelocity = Vector3.zero; }
+        transform.SetPositionAndRotation(pos, rot);
+        if (Body != null) { Body.position = pos; Body.rotation = rot; }
+    }
+
     /// <summary>Back to the starting place, at rest.</summary>
     public void ReturnHome(string why)
     {

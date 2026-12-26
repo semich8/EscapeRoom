@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 
 /// <summary>
@@ -14,6 +15,12 @@ public class SalazarKey : SalazarItem
 
     bool m_Free;
 
+    [Tooltip("When the ice has melted the key rises out of the chest and floats this high above its place, turning slowly and glowing, so nobody can miss it.")]
+    public float hoverHeight = 0.34f;
+    bool m_Hovering;
+    float m_HoverStart;
+    Vector3 m_HoverFrom;
+
     protected override void Awake()
     {
         base.Awake();
@@ -26,6 +33,7 @@ public class SalazarKey : SalazarItem
     public void LockInChamber()
     {
         m_Free = false;
+        m_Hovering = false;
         InSocket = false;
         if (Body != null)
         {
@@ -41,7 +49,10 @@ public class SalazarKey : SalazarItem
     public void Free()
     {
         m_Free = true;
-        if (Body != null) Body.isKinematic = false;
+        if (Body != null) { if (!Body.isKinematic) { Body.linearVelocity = Vector3.zero; Body.angularVelocity = Vector3.zero; } Body.isKinematic = true; }
+        m_Hovering = true;
+        m_HoverStart = Time.time;
+        m_HoverFrom = transform.position;
         SetGrabbable(true);
         if (glow != null) glow.Set(0.7f);
     }
@@ -50,12 +61,38 @@ public class SalazarKey : SalazarItem
 
     protected override void OnGrabbed()
     {
+        m_Hovering = false;
         if (glow != null) glow.Set(0.3f);
+    }
+
+    protected override void OnReleased()
+    {
+        StartCoroutine(FallAfterRelease());
+    }
+
+    // after a release the key falls like any object (the grab system may have put it back to "kinematic" in the same frame, so wait a moment)
+    IEnumerator FallAfterRelease()
+    {
+        yield return new WaitForFixedUpdate();
+        yield return new WaitForFixedUpdate();
+        if (!IsHeld && !InSocket && m_Free && Body != null && !m_Hovering) Body.isKinematic = false;
+    }
+
+    protected override void Update()
+    {
+        base.Update();
+        if (!m_Hovering || IsHeld) return;
+        float k = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((Time.time - m_HoverStart) / 1.2f));
+        Vector3 to = HomePosition + Vector3.up * hoverHeight;
+        float bob = k >= 1f ? 0.015f * Mathf.Sin((Time.time - m_HoverStart) * 2f) : 0f;
+        transform.position = Vector3.Lerp(m_HoverFrom, to, k) + Vector3.up * bob;
+        transform.rotation = Quaternion.Euler(0f, 90f + (Time.time - m_HoverStart) * 40f, 0f);
     }
 
     protected override void OnReturned()
     {
         if (!m_Free && Body != null) Body.isKinematic = true;
+        if (m_Free && m_Hovering && Body != null) Body.isKinematic = true;
     }
 
     /// <summary>Back in the chamber, locked (the room was reset).</summary>
@@ -70,6 +107,8 @@ public class SalazarKey : SalazarItem
     public void DebugDropAt(Vector3 point)
     {
         if (IsHeld || !m_Free) return;
+        m_Hovering = false;
+        Body.isKinematic = false;
         Body.linearVelocity = Vector3.zero;
         Body.angularVelocity = Vector3.zero;
         transform.position = point;

@@ -8,6 +8,9 @@ using UnityEngine.InputSystem;
 /// restored when the cage opens). Three lock crystals must be neutralised by throwing the charged crystal at them (1/3, 2/3, 3/3). Then
 /// the cage's Animator plays its "Open" clip. The cage never closes by itself; only a room reset (the player died / restarted) closes it.
 /// The cage and its parts are shown only while the book is shown (after the basilisk has turned to stone).
+/// FINAL POLISH V4: the room moves the book at run time (it stands near the exit gate), so the cage is built around the REAL book
+/// (the interactive SpellBook of the room) when it is shown: <see cref="Relocate"/> puts the cage, the crystal stand and the three
+/// lock posts where the book really is. The original "read the book" task waits until the cage is open (SnakeRoomQuests.BookTaskGate).
 /// </summary>
 public class SalazarCage : MonoBehaviour
 {
@@ -17,14 +20,23 @@ public class SalazarCage : MonoBehaviour
     public SalazarLock[] locks;
     public SalazarCrystal crystal;
     public Transform testSpot;               // where the editor test puts the player (floor level)
+    public Transform stand;                  // the crystal stand (the crystal sits on it)
+    public Transform[] posts;                // the three lock posts (the lock crystals sit on them)
+    public Transform padlock;                // the metal lock on the cage door (falls and disappears when the cage opens)
+
+    [Header("Layout around the book (cage centre = the book, local -x = towards the room)")]
+    public float lockRadius = 1.5f;
+    public float[] standRadii = { 3.0f, 2.7f, 2.4f };
+    public float[] standAngles = { 180f, 158f, 202f, 135f, 225f };
+    public float torchClearance = 1.4f;
 
     [Header("Texts (Hebrew, short)")]
     public string msgLocked = "הספר סגור בתוך כלוב קסום. שלושה גבישי נעילה שומרים עליו.";
-    public string msgCrystal = "אחזו בגביש שעל הבסיס, לחצו על ההדק כדי לטעון אותו, וזרקו אותו אל גביש נעילה.";
+    public string msgCrystal = "אחזו בגביש הירוק, טענו אותו בלחיצה על ההדק וזרקו אותו לעבר שלושת הגבישים הסגולים, אחד בכל פעם.";
     public string msgProgress1 = "גביש נעילה אחד נוטרל. נותרו עוד שניים.";
     public string msgProgress2 = "שני גבישים נוטרלו. נותר עוד אחד.";
     public string msgOpen = "הכלוב נפתח! אפשר לגשת אל הספר.";
-    public string taskText = "נטרלו את שלושת גבישי הנעילה של הכלוב";
+    public string taskText = "פתחו את הכלוב של ספר הלחשים";
     public float hintSeconds = 35f;
 
     public bool Unlocked { get; private set; }
@@ -43,6 +55,12 @@ public class SalazarCage : MonoBehaviour
 
     Quaternion m_L, m_R;
     Vector3 m_CapPos;
+    Transform m_PadParent;
+    Vector3 m_PadPos, m_PadScale;
+    Quaternion m_PadRot;
+    readonly System.Collections.Generic.List<Transform> m_Torches = new System.Collections.Generic.List<Transform>();
+    bool m_TorchesFound;
+    public bool GateOpen => !isActiveAndEnabled || Unlocked;
 
     void Awake()
     {
@@ -50,10 +68,22 @@ public class SalazarCage : MonoBehaviour
         if (doorL != null) m_L = doorL.localRotation;
         if (doorR != null) m_R = doorR.localRotation;
         if (cap != null) m_CapPos = cap.localPosition;
+        if (padlock != null)
+        {
+            m_PadParent = padlock.parent;
+            m_PadPos = padlock.localPosition;
+            m_PadRot = padlock.localRotation;
+            m_PadScale = padlock.localScale;
+        }
+        SnakeRoomQuests.BookTaskGate = () => GateOpen;                 // the "read the book" task waits until the cage is open
         if (parts != null) parts.SetActive(false);
     }
 
-    void OnDestroy() { if (Instance == this) Instance = null; }
+    void OnDestroy()
+    {
+        if (Instance == this) Instance = null;
+        SnakeRoomQuests.BookTaskGate = null;
+    }
 
     void Start()
     {
@@ -94,6 +124,7 @@ public class SalazarCage : MonoBehaviour
         if (shown != m_WasShown)
         {
             m_WasShown = shown;
+            if (shown) { Relocate(); ResetPadlock(); }                 // before the parts are switched on, so nothing is moved while visible
             if (parts != null) parts.SetActive(shown);
             if (shown) OnBookShown(); else OnBookHidden();
         }
@@ -149,11 +180,11 @@ public class SalazarCage : MonoBehaviour
     {
         yield return new WaitForSeconds(2.5f);
         if (!m_WasShown || Unlocked) yield break;
+        AddTask();
         SnakeRoomUtil.Say(msgLocked, 6f);
         yield return new WaitForSeconds(6.5f);
         if (!m_WasShown || Unlocked) yield break;
-        SnakeRoomUtil.Say(msgCrystal, 7f);
-        AddTask();
+        SnakeRoomUtil.Say(msgCrystal, 8f);
     }
 
     void AddTask()
@@ -195,6 +226,7 @@ public class SalazarCage : MonoBehaviour
         SalazarFx.Play(transform.position, SalazarFx.Open(), 1f);
         if (Wand.Instance != null) Wand.Instance.Sparkle(new Color(1f, 0.85f, 0.4f), 40);
         if (crystal != null) crystal.SetHint(false);
+        StartCoroutine(DropPadlock());
         SnakeRoomUtil.Say(msgOpen, 6f);
         if (GameHUD.Instance != null && GameHUD.Instance.HasObjective(m_ObjId)) GameHUD.Instance.CompleteObjective(m_ObjId);
         Debug.Log("[Salazar] The cage is open; the book can be opened.");
@@ -214,8 +246,159 @@ public class SalazarCage : MonoBehaviour
         ApplyClosedPose();
         if (GameHUD.Instance != null && GameHUD.Instance.HasObjective(m_ObjId)) GameHUD.Instance.CompleteObjective(m_ObjId);
         if (parts != null) parts.SetActive(false);
+        ResetPadlock();
         Restore();
     }
+
+    // ---------------------------------------------------------------- the metal lock
+
+    IEnumerator DropPadlock()
+    {
+        if (padlock == null) yield break;
+        yield return new WaitForSeconds(0.35f);                        // first the lock opens ...
+        padlock.SetParent(parts != null ? parts.transform : transform, true);
+        var rb = padlock.GetComponent<Rigidbody>();
+        if (rb == null) rb = padlock.gameObject.AddComponent<Rigidbody>();
+        if (padlock.GetComponent<Collider>() == null) padlock.gameObject.AddComponent<BoxCollider>().size = new Vector3(0.12f, 0.16f, 0.16f);
+        rb.isKinematic = false;
+        rb.useGravity = true;
+        rb.mass = 0.4f;
+        rb.linearVelocity = (parts != null ? parts.transform.TransformDirection(new Vector3(-0.6f, 0.5f, 0f)) : Vector3.up * 0.5f);
+        rb.angularVelocity = new Vector3(2f, 1f, 3f);
+        yield return new WaitForSeconds(0.45f);
+        SalazarFx.Play(padlock.position, SalazarFx.Clack(), 0.8f);     // ... then it falls to the floor ...
+        yield return new WaitForSeconds(3.0f);
+        float t = 0f;                                                  // ... and after a short time it is gone
+        Vector3 from = padlock.localScale;
+        while (t < 0.4f)
+        {
+            t += Time.deltaTime;
+            padlock.localScale = Vector3.Lerp(from, Vector3.zero, t / 0.4f);
+            yield return null;
+        }
+        padlock.gameObject.SetActive(false);
+    }
+
+    void ResetPadlock()
+    {
+        if (padlock == null || m_PadParent == null) return;
+        var rb = padlock.GetComponent<Rigidbody>();
+        if (rb != null) { if (!rb.isKinematic) { rb.linearVelocity = Vector3.zero; rb.angularVelocity = Vector3.zero; } rb.isKinematic = true; }
+        padlock.SetParent(m_PadParent, false);
+        padlock.localPosition = m_PadPos;
+        padlock.localRotation = m_PadRot;
+        padlock.localScale = m_PadScale;
+        padlock.gameObject.SetActive(true);
+    }
+
+    // ---------------------------------------------------------------- the cage is built where the real book is
+
+    void FindTorches()
+    {
+        m_TorchesFound = true;
+        m_Torches.Clear();
+        foreach (var t in m_Room.transform.root.GetComponentsInChildren<Transform>(true))
+        {
+            if (parts != null && t.IsChildOf(parts.transform)) continue;
+            string n = t.name.ToLowerInvariant();
+            if (n.Contains("torch") || n.Contains("sconce") || n.Contains("brazier") || n.Contains("flame") || n.Contains("fire"))
+                m_Torches.Add(t);
+        }
+    }
+
+    bool NearTorch(Vector3 p)
+    {
+        for (int i = 0; i < m_Torches.Count; i++)
+        {
+            if (m_Torches[i] == null) continue;
+            Vector3 d = m_Torches[i].position - p;
+            d.y = 0f;
+            if (d.sqrMagnitude < torchClearance * torchClearance) return true;
+        }
+        return false;
+    }
+
+    bool Blocked(Vector3 p, float radius)
+    {
+        // a ball at knee-to-waist height must not touch any solid object (the cage's own parts are switched off at this moment)
+        return Physics.CheckSphere(p + Vector3.up * 0.75f, radius, ~0, QueryTriggerInteraction.Ignore);
+    }
+
+    /// <summary>Puts the cage, the stand and the three lock posts around the real book, and the stand away from torches and walls.</summary>
+    public void Relocate()
+    {
+        if (parts == null || m_Room == null) return;
+        Transform bookT = m_Room.spellBook != null ? m_Room.spellBook.transform : m_Room.book;
+        if (bookT == null) return;
+        if (!m_TorchesFound) FindTorches();
+        Transform roomT = m_Room.transform;
+        Vector3 bp = bookT.position;
+
+        // which way is "into the room": the room's own axis that points from the book to the room's middle
+        Vector3 centre = roomT.position + Vector3.up * m_Room.roomCenterHeight;
+        Vector3 local = roomT.InverseTransformDirection(centre - bp);
+        local.y = 0f;
+        Vector3 inLocal = Mathf.Abs(local.x) > Mathf.Abs(local.z) ? new Vector3(Mathf.Sign(local.x), 0f, 0f) : new Vector3(0f, 0f, Mathf.Sign(local.z));
+        Vector3 inward = roomT.TransformDirection(inLocal);
+        inward.y = 0f;
+        inward.Normalize();
+
+        // the floor next to the book (a ray straight down from the book would hit its lectern)
+        float floorY = roomT.position.y;
+        Vector3 origin = bp + inward * 1.0f + Vector3.up * 0.6f;
+        var hits = Physics.RaycastAll(origin, Vector3.down, 4f, ~0, QueryTriggerInteraction.Ignore);
+        float best = float.MaxValue;
+        foreach (var h in hits)
+        {
+            if (h.collider.transform.IsChildOf(bookT) || (m_Room.book != null && h.collider.transform.IsChildOf(m_Room.book))) continue;
+            if (h.distance < best) { best = h.distance; floorY = h.point.y; }
+        }
+
+        var pt = parts.transform;
+        pt.position = new Vector3(bp.x, floorY, bp.z);
+        pt.rotation = Quaternion.FromToRotation(Vector3.left, inward);          // the cage's front (local -x) looks into the room
+
+        // the lock posts: an arc in front of the cage, with gaps between them to walk through
+        float[] pa = { 142f, 180f, 218f };
+        if (posts != null)
+            for (int i = 0; i < posts.Length && i < pa.Length; i++)
+            {
+                if (posts[i] == null) continue;
+                float r = lockRadius;
+                Vector3 pos = LocalRing(r, pa[i]);
+                if (Blocked(pt.TransformPoint(pos), 0.25f)) { r = lockRadius * 0.85f; pos = LocalRing(r, pa[i]); }
+                posts[i].localPosition = pos;
+                posts[i].localRotation = Quaternion.identity;
+            }
+
+        // the crystal stand: far enough for a comfortable throw, not next to a torch, not inside anything
+        Vector3 chosen = LocalRing(standRadii[0], 180f);
+        bool found = false;
+        foreach (float r in standRadii)
+        {
+            foreach (float a in standAngles)
+            {
+                Vector3 cand = LocalRing(r, a);
+                Vector3 w = pt.TransformPoint(cand);
+                if (NearTorch(w) || Blocked(w, 0.4f)) continue;
+                chosen = cand; found = true; break;
+            }
+            if (found) break;
+        }
+        if (!found) Debug.LogWarning("[Salazar] Cage: no free place for the crystal stand was found; the default place is used.");
+        if (stand != null) { stand.localPosition = chosen; stand.localRotation = Quaternion.identity; }
+        if (crystal != null)
+        {
+            Transform ct = crystal.transform;
+            ct.localPosition = chosen + new Vector3(0f, 1.0f, 0f);
+            ct.localRotation = Quaternion.Euler(0f, 0f, 90f);
+            crystal.SetHome(ct.position, ct.rotation);
+        }
+        if (testSpot != null) testSpot.localPosition = chosen + new Vector3(-1.4f, 0f, 0f);
+        Debug.Log("[Salazar] Cage built around the real book at " + bp.ToString("0.00") + ", floor y " + floorY.ToString("0.00") + ", stand " + (found ? "free place" : "default place") + " at local " + chosen.ToString("0.00") + ".");
+    }
+
+    static Vector3 LocalRing(float r, float deg) { float a = deg * Mathf.Deg2Rad; return new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r); }
 
     // ---------------------------------------------------------------- test tools (editor only)
 
@@ -223,8 +406,8 @@ public class SalazarCage : MonoBehaviour
     {
         if (!Hook()) { Debug.Log("[Salazar] TEST: the Basilisk room is not running."); return; }
         if (m_Room.book != null && !m_Room.book.gameObject.activeSelf) m_Room.book.gameObject.SetActive(true);
-        Vector3 at = m_Room.book != null ? m_Room.book.position : transform.position;
-        Vector3 spot = testSpot != null ? testSpot.position : at + new Vector3(-2.2f, -1.2f, 0f);
+        Vector3 at = m_Room.spellBook != null ? m_Room.spellBook.transform.position : (m_Room.book != null ? m_Room.book.position : transform.position);
+        Vector3 spot = testSpot != null && parts != null && parts.activeInHierarchy ? testSpot.position : at + new Vector3(-2.2f, -1.2f, 0f);
         SalazarPuzzle.PlaceFacing(spot, at);
         Debug.Log("[Salazar] TEST: cage stage - the book is shown, the player stands at " + spot.ToString("0.00") + ".");
     }
@@ -233,14 +416,14 @@ public class SalazarCage : MonoBehaviour
     {
         if (crystal == null || index < 0 || index >= locks.Length) return;
         if (crystal.IsHeld) return;
-        if (!crystal.Charged) crystal.Charge();
+        if (!crystal.Charged) Debug.Log("[Salazar] TEST: the crystal is NOT charged - the lock will not react (press F5 to charge it, like the trigger does).");
         crystal.DebugThrowAt(locks[index].AimPosition);
     }
 
     public void NeutraliseAllDebug()
     {
         if (crystal != null && !crystal.Charged) crystal.Charge();
-        for (int i = 0; i < locks.Length; i++) StartCoroutine(DelayedThrow(i, 2.6f * i));
+        for (int i = 0; i < locks.Length; i++) StartCoroutine(DelayedThrow(i, 4.6f * i));
     }
 
     IEnumerator DelayedThrow(int i, float delay)
@@ -267,6 +450,7 @@ public class SalazarCage : MonoBehaviour
 #if UNITY_EDITOR
         var kb = Keyboard.current;
         if (kb == null) return;
+        if (kb.f5Key.wasPressedThisFrame && crystal != null) { crystal.Charge(); Debug.Log("[Salazar] TEST: crystal charged (F5 = the trigger press)."); }
         if (kb.f6Key.wasPressedThisFrame) ForceStage();
         if (kb.f7Key.wasPressedThisFrame)
         {

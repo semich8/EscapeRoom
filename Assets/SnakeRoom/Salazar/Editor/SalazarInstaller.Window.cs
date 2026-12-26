@@ -186,7 +186,7 @@ public static partial class SalazarInstaller
         EditorUtility.SetDirty(ctrl);
         var anim = world.gameObject.AddComponent<Animator>();
         anim.runtimeAnimatorController = ctrl;
-        anim.cullingMode = AnimatorCullingMode.CullCompletely;           // no animation work while nobody sees the window
+        anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;            // one small clip: it keeps running, so the picture is alive the moment the camera draws
         anim.applyRootMotion = false;
 
         var lw = win.gameObject.AddComponent<SalazarLivingWindow>();
