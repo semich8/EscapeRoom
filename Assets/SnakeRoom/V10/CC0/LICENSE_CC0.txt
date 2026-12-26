@@ -1,0 +1,2 @@
+brass_candleholders (model + textures): from Poly Haven (polyhaven.com), license CC0 1.0 (public domain, no attribution needed).
+Copied unchanged from the reference project C:\Users\doarm\PartnerRoom_Reference (the files there are the CC0 downloads, repacked as _a colour / _n normal).

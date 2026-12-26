@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: CorShelf
-  m_Shader: {fileID: 4800000, guid: 3b0e4395934347946bb3e1013708941d, type: 3}
+  m_Shader: {fileID: 4800000, guid: 321ac2225cd66c7459ae7bb4690bfcf4, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -27,10 +27,23 @@ Material:
         m_Texture: {fileID: 2800000, guid: e4057a13029929a45a35bf117c280ad9, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _DetailNormal:
+        m_Texture: {fileID: 2800000, guid: 27c754266a25b6f44a4a8da4e783aef7, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
     - _Ambient: 0.78
+    - _Cavity: 0.5
+    - _DetailMode: 1
+    - _DetailStrength: 0.8
+    - _DetailTiling: 1.6
+    - _DetailUVScale: 3
     - _Diffuse: 0.22
+    - _EnvStrength: 0.1
+    - _Metallic: 0
+    - _Smoothness: 0.3
+    - _V10Applied: 1
     m_Colors:
     - _BaseColor: {r: 1, g: 0.93, b: 0.85, a: 1}
     - _Color: {r: 1, g: 1, b: 1, a: 1}

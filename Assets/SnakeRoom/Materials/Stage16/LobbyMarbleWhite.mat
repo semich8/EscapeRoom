@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: LobbyMarbleWhite
-  m_Shader: {fileID: 4800000, guid: 3b0e4395934347946bb3e1013708941d, type: 3}
+  m_Shader: {fileID: 4800000, guid: 321ac2225cd66c7459ae7bb4690bfcf4, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -27,12 +27,26 @@ Material:
         m_Texture: {fileID: 2800000, guid: 04a51fd81227a344f927ac702e591c15, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _DetailNormal:
+        m_Texture: {fileID: 2800000, guid: 4a93acfa61910584e98c8ac5c1b5a6a5, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
     - _Ambient: 0.55
+    - _Cavity: 0.6
+    - _DetailMode: 0
+    - _DetailStrength: 1
+    - _DetailTiling: 1.2
+    - _DetailUVScale: 5
     - _Diffuse: 0.65
+    - _EnvStrength: 0.2
+    - _Metallic: 0
+    - _Smoothness: 0.42
+    - _V10Applied: 1
     m_Colors:
     - _BaseColor: {r: 1, g: 0.98, b: 0.94, a: 1}
+    - _Color: {r: 1, g: 1, b: 1, a: 1}
     - _LightDir: {r: 0.35, g: 0.8, b: 0.45, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
