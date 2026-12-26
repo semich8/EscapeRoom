@@ -256,6 +256,11 @@ public class ShieldTarget : SpellTarget
         }
         if (IsPlaced)
         {
+            if (handPlacement)
+            {
+                Debug.Log("[Salazar] V9.2: Leviosa does not aim the shield in VR; hold the grip bar with the Grip to aim.");
+                return;                          // V9.2: in VR the shield turns ONLY while a hand holds the grip bar (the old Leviosa aiming is closed)
+            }
             m_LeviosaAim = true;
             if (!IsAiming)
             {
@@ -312,6 +317,14 @@ public class ShieldTarget : SpellTarget
         }
         else if (!m_LeviosaAim)
             IsAiming = false;
+    }
+
+    /// <summary>V9.3: the PC test shortcut (key 3 in the editor) starts aiming the placed shield, also when a headset makes the game use hand mode.</summary>
+    public void KeyboardAim()
+    {
+        if (!IsPlaced) return;
+        m_LeviosaAim = true;
+        if (!IsAiming) { IsAiming = true; HideMessage(); }
     }
 
     /// <summary>Final polish: the hand let the shield go somewhere else: the wand carries it again from where it is.</summary>

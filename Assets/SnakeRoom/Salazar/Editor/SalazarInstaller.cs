@@ -26,7 +26,7 @@ public static partial class SalazarInstaller
     const string LayerName = "SalazarKey";
     const string LayerAsset = "Assets/XRI/Settings/Resources/InteractionLayerSettings.asset";
     const float WheelX = 32.3f, WheelZ = 1.9f;
-    const string Tag = "[FINAL POLISH INSTALL V9.1]";
+    const string Tag = "[FINAL POLISH INSTALL V9.3]";
     const string CorMat = "Assets/SnakeRoom/Materials/Stage16/";   // the corridor's own materials
 
     static readonly Color Green = new Color(0.36f, 0.82f, 0.52f, 1f);     // soft Slytherin green (not neon)
@@ -349,6 +349,7 @@ public static partial class SalazarInstaller
         BuildAbyss(corridor, floorMat, wallXMat, ceilMat, darkMat, brassMat, flameMat, glowMat);
         BuildCage(scene, glowMat);
         BuildShield(scene);
+        MoveBlockingPillar(scene);
 
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);
@@ -375,7 +376,7 @@ public static partial class SalazarInstaller
     }
 
     [MenuItem("Tools/Basilisk/Final Polish/Show installer version")]
-    public static void ShowVersion() { Debug.Log(Tag + " This is the V9.1 installer (cage around the real book, shield by hand with a visible grip bar, abyss, key slot, wheel with a black metal frame, snakes, window, audio, music by progress, silent opening with soft fire, new camera-animated intro)."); }
+    public static void ShowVersion() { Debug.Log(Tag + " This is the V9.3 installer (cage around the real book, shield by hand with a visible grip bar, abyss, key slot, wheel with a black metal frame, snakes, window, audio, music by progress, silent opening with soft fire, new camera-animated intro)."); }
 
     [MenuItem("Tools/Basilisk/Final Polish/Test/1) Jump to the treasure room (Play mode)")]
     public static void TestJump() { RunTest("jump"); }
@@ -410,7 +411,7 @@ public static partial class SalazarInstaller
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             active = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
         }
-        Debug.Log("[FINAL POLISH VERIFY V9.1] checking: treasure room, cage, shield, abyss, audio, window");
+        Debug.Log("[FINAL POLISH VERIFY V9.3] checking: treasure room, cage, shield, abyss, audio, window");
         int problems = 0;
         GameObject root = FindRootObject(active);
         if (root == null) { Debug.LogError("[Salazar] VERIFY: the root \"" + RootName + "\" is not in the scene. Run the installer."); return; }
@@ -529,6 +530,7 @@ public static partial class SalazarInstaller
         VerifyWindow(ref problems);
         VerifyCage(ref problems);
         VerifyShield(ref problems);
+        VerifyPillar(ref problems);
         VerifyWindowCandles(root.transform, ref problems);
         VerifyV8Misc(ref problems);
         VerifyFlowV8(ref problems);

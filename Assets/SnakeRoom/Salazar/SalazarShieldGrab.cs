@@ -24,8 +24,8 @@ public class SalazarShieldGrab : MonoBehaviour
     [Tooltip("V9: the grip bar in front of the pedestal (a hand holds it to aim the placed shield).")]
     public XRGrabInteractable aimGrab;
     public Transform gripBar;
-    [Tooltip("V9.1: a bright, unlit material for the grip bar (made by Install All).")]
-    public Material barMaterial;
+    [Tooltip("V9.3: plain materials of the handle (made by Install All): old bronze, dark gold, muted emerald green.")]
+    public Material handleBronze, handleGold, handleGreen;
     public XRSocketInteractor socket;
     public string msgGrip = "אחזו במגן בלחצן האחיזה והניחו אותו על המעמד המואר.";
     public string msgAimGrip = "אחזו בידית המגן בלחצן האחיזה והזיזו את היד כדי לכוון את האור אל עיני הבסיליסק.";
@@ -137,6 +137,7 @@ public class SalazarShieldGrab : MonoBehaviour
         if (kb != null)
         {
             if (kb.bKey.wasPressedThisFrame) ToggleMarker();
+            if (kb.digit3Key.wasPressedThisFrame && shield != null && shield.IsPlaced) { shield.KeyboardAim(); Debug.Log("[Salazar] TEST: key 3 = the PC shortcut that starts aiming the shield (works even when a headset is present)."); }
             if (kb.numpad4Key.wasPressedThisFrame) StartCoroutine(DebugStage());
             if (kb.numpad5Key.wasPressedThisFrame) DebugDock();
             if (kb.hKey.wasPressedThisFrame && shield != null && shield.IsPlaced)
@@ -155,14 +156,34 @@ public class SalazarShieldGrab : MonoBehaviour
         shield.handPlacement = HandMode;
         if (!m_TextsSet) SetVrTexts();
         SyncHints();
-        // V9: the grip bar (a child of the alcove, never of the scaled shield) is shown as soon as the shield stands on the pedestal and is put in place once per landing
-        bool barWanted = shield.IsPlaced && gripBar != null;
-        if (gripBar != null && gripBar.gameObject.activeSelf != barWanted) gripBar.gameObject.SetActive(barWanted);
-        if (barWanted) { if (!m_HandleDone && Time.time >= m_NextBarPlace) { m_NextBarPlace = Time.time + 0.25f; PlaceBar(); } } else { m_HandleDone = false; m_BarPlacedAt = -1f; }
+        // V9.2: the grip bar is hidden after the Basilisk is defeated; otherwise it appears ONCE, when the shield has stopped moving, already in its final place (no sliding left and right)
+        if (m_Basilisk == null) m_Basilisk = Object.FindFirstObjectByType<Basilisk>(FindObjectsInactive.Include);
+        bool defeated = m_Basilisk != null && m_Basilisk.IsStone;
+        bool barWanted = shield.IsPlaced && gripBar != null && !defeated;
+        if (barWanted)
+        {
+            if (!m_HandleDone)
+            {
+                Vector3 sp = shield.transform.position;
+                if (m_BarPlacedAt < 0f) { m_BarPlacedAt = Time.time; m_SettlePos = sp; m_SettleSince = Time.time; }
+                if ((sp - m_SettlePos).sqrMagnitude > 1e-6f) { m_SettlePos = sp; m_SettleSince = Time.time; }
+                if (Time.time - m_SettleSince > 0.4f || Time.time - m_BarPlacedAt > 3f)
+                {
+                    PlaceBar();                                   // once, from a direction fixed now
+                    gripBar.gameObject.SetActive(true);
+                    m_HandleDone = true;
+                }
+            }
+        }
+        else
+        {
+            if (gripBar != null && gripBar.gameObject.activeSelf) { gripBar.gameObject.SetActive(false); if (defeated) Debug.Log("[Salazar] SHIELD GRIP BAR: hidden (the Basilisk is defeated)."); }
+            m_HandleDone = false; m_BarPlacedAt = -1f;
+        }
         if (shield.IsPlaced) m_SawPlaced = true;
         if (m_Locked && m_SawPlaced && !shield.IsPlaced) { m_Locked = false; m_SawPlaced = false; }      // the room was reset
         bool carryWant = shield.IsCarried && !shield.IsPlaced && !m_Locked;
-        bool aimWant = shield.IsPlaced && HandMode;          // the handle of the placed shield (VR / simulated VR only)
+        bool aimWant = shield.IsPlaced && HandMode && !defeated;          // the handle of the placed shield (VR / simulated VR only)
         bool want = carryWant || aimWant;
         if (carryWant && m_LiftedAt < 0f) { m_LiftedAt = Time.time; m_Hinted = false; }
         if (!carryWant) m_LiftedAt = -1f;
@@ -218,12 +239,15 @@ public class SalazarShieldGrab : MonoBehaviour
     }
 
     bool m_HandleDone;
-    float m_NextBarPlace;
+    float m_NextBarPlace, m_SettleSince;
+    Vector3 m_SettlePos;
+    Basilisk m_Basilisk;
 
     GameObject m_BarVisual, m_Marker;
     float m_BarPlacedAt = -1f;
 
-    /// <summary>V9.1: the visible parts of the bar are made HERE at run time (a thick bright bar with round ends), as children of the bar object (scale 1, independent of the shield's scale).</summary>
+    /// <summary>V9.3: the visible handle is made HERE at run time as an elegant old-bronze grip with a dark-gold wrap, fine green rings and small green stones, on two little brackets.
+    /// It is a child of the bar object (scale 1). Looks only: the bar's collider, place and Grip logic are unchanged.</summary>
     void EnsureBarVisual()
     {
         if (gripBar == null) return;
@@ -231,29 +255,51 @@ public class SalazarShieldGrab : MonoBehaviour
         if (old != null) { m_BarVisual = old.gameObject; return; }
         m_BarVisual = new GameObject("BarVisual");
         m_BarVisual.transform.SetParent(gripBar, false);
-        Material mat = barMaterial;
-        if (mat == null) { var sh = Shader.Find("Universal Render Pipeline/Unlit"); if (sh != null) mat = new Material(sh); }
-        if (mat != null) { if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", new Color(0.6f, 1f, 1f, 1f)); }
-        var bar = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-        bar.name = "Bar";
-        Destroy(bar.GetComponent<Collider>());
-        bar.transform.SetParent(m_BarVisual.transform, false);
-        bar.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
-        bar.transform.localScale = new Vector3(0.08f, 0.30f, 0.08f);            // 8 cm thick, 60 cm long, lying along the bar's x axis
-        if (mat != null) bar.GetComponent<Renderer>().sharedMaterial = mat;
+        Material bronze = handleBronze != null ? handleBronze : Plain(new Color(0.36f, 0.22f, 0.10f));
+        Material gold = handleGold != null ? handleGold : Plain(new Color(0.62f, 0.45f, 0.16f));
+        Material green = handleGreen != null ? handleGreen : Plain(new Color(0.05f, 0.34f, 0.19f));
+        Transform root = m_BarVisual.transform;
+        Part(root, PrimitiveType.Cylinder, "Grip", Vector3.zero, new Vector3(0.034f, 0.22f, 0.034f), AxisX, bronze);            // the grip: 44 cm, 3.4 cm thick
+        Part(root, PrimitiveType.Cylinder, "Wrap", Vector3.zero, new Vector3(0.042f, 0.09f, 0.042f), AxisX, gold);               // the dark-gold wrap in the middle (18 cm)
         foreach (float sx in new[] { -1f, 1f })
         {
-            var cap = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            cap.name = "End";
-            Destroy(cap.GetComponent<Collider>());
-            cap.transform.SetParent(m_BarVisual.transform, false);
-            cap.transform.localPosition = new Vector3(sx * 0.30f, 0f, 0f);
-            cap.transform.localScale = Vector3.one * 0.12f;
-            if (mat != null) cap.GetComponent<Renderer>().sharedMaterial = mat;
+            Part(root, PrimitiveType.Cylinder, "WrapRing", new Vector3(sx * 0.10f, 0f, 0f), new Vector3(0.047f, 0.006f, 0.047f), AxisX, green);      // a fine green ring at each end of the wrap
+            Part(root, PrimitiveType.Cylinder, "Collar", new Vector3(sx * 0.235f, 0f, 0f), new Vector3(0.060f, 0.013f, 0.060f), AxisX, gold);
+            Part(root, PrimitiveType.Sphere, "Finial", new Vector3(sx * 0.268f, 0f, 0f), new Vector3(0.062f, 0.062f, 0.062f), Quaternion.identity, bronze);
+            Part(root, PrimitiveType.Sphere, "Stone", new Vector3(sx * 0.300f, 0f, 0f), new Vector3(0.030f, 0.030f, 0.030f), Quaternion.identity, green);   // a small green stone
+            // a little bracket going back towards the shield, ending in a flat rosette
+            Part(root, PrimitiveType.Cylinder, "Bracket", new Vector3(sx * 0.15f, 0f, -0.05f), new Vector3(0.018f, 0.05f, 0.018f), AxisZ, bronze);
+            Part(root, PrimitiveType.Cylinder, "Rosette", new Vector3(sx * 0.15f, 0f, -0.102f), new Vector3(0.060f, 0.004f, 0.060f), AxisZ, gold);
+            Part(root, PrimitiveType.Sphere, "RosetteStone", new Vector3(sx * 0.15f, 0f, -0.108f), new Vector3(0.020f, 0.020f, 0.020f), Quaternion.identity, green);
         }
         foreach (var r in m_BarVisual.GetComponentsInChildren<Renderer>()) { r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false; }
         var bc = gripBar.GetComponent<BoxCollider>();
-        if (bc != null) bc.size = new Vector3(0.76f, 0.24f, 0.24f);                // a big, forgiving grab area
+        if (bc != null) bc.size = new Vector3(0.76f, 0.24f, 0.24f);                // the grab area is unchanged
+    }
+
+    static readonly Quaternion AxisX = Quaternion.Euler(0f, 0f, 90f), AxisZ = Quaternion.Euler(90f, 0f, 0f);
+
+    static Material Plain(Color c)
+    {
+        var sh = Shader.Find("Universal Render Pipeline/Lit");
+        if (sh == null) sh = Shader.Find("Sprites/Default");
+        var m = new Material(sh);
+        if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
+        m.color = c;
+        return m;
+    }
+
+    static void Part(Transform parent, PrimitiveType type, string name, Vector3 pos, Vector3 scale, Quaternion rot, Material mat)
+    {
+        var go = GameObject.CreatePrimitive(type);
+        go.name = name;
+        var col = go.GetComponent<Collider>();
+        if (col != null) Destroy(col);
+        go.transform.SetParent(parent, false);
+        go.transform.localPosition = pos;
+        go.transform.localRotation = rot;
+        go.transform.localScale = scale;
+        go.GetComponent<Renderer>().sharedMaterial = mat;
     }
 
     /// <summary>
@@ -289,11 +335,7 @@ public class SalazarShieldGrab : MonoBehaviour
         gripBar.position = pos;
         gripBar.rotation = Quaternion.LookRotation(toPlayer, Vector3.up);                 // local x = horizontal, across the line of sight
         gripBar.localScale = Vector3.one;
-        if (Time.time - m_BarPlacedAt > 4f)
-        {
-            m_HandleDone = true;
-            DumpBar("final");
-        }
+        DumpBar("placed");
     }
 
     /// <summary>Everything about the bar that can explain "I cannot see it".</summary>

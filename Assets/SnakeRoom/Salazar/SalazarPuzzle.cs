@@ -67,7 +67,7 @@ public class SalazarPuzzle : MonoBehaviour
     public bool announceTasks = false;
 
     [Header("Story lines (Hebrew)")]
-    public string msgEnter = "מאחורי הדלת מסתתר חדר האוצרות של סלזאר סלית'רין. החפצים כאן מפעילים מנגנון נעילה עתיק.";
+    public string msgEnter = "החפצים כאן מפעילים מנגנון נעילה עתיק.";
     public string msgStart = "בתיבה הפתוחה מונח מפתח עתיק, כלוא בקרח קסום.";
     public string msgMelted = "הקרח נמס! המפתח של סלזאר השתחרר מהקרח!";
     public string msgKeyIn = "המפתח נכנס למקומו. גלגל הנחשים השתחרר.";
@@ -102,6 +102,7 @@ public class SalazarPuzzle : MonoBehaviour
     void Awake()
     {
         Instance = this;
+        if (msgEnter != null && msgEnter.Contains("מאחורי הדלת")) msgEnter = "החפצים כאן מפעילים מנגנון נעילה עתיק.";      // V9.2: the scene may still hold the old, longer text
     }
 
     void OnDestroy()

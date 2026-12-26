@@ -103,15 +103,13 @@ public static partial class SalazarInstaller
         gripGo.transform.SetParent(barParent, false);
         gripGo.transform.position = shield.placePoint.position + Vector3.up * -0.22f;
         gripGo.transform.rotation = Quaternion.identity;
-        // V9.1: the visible bar is made at run time by SalazarShieldGrab (thick, bright, unlit, round ends); here only a bright unlit MATERIAL asset is made for it (the asset is referenced, so it is included in builds)
-        string barMatPath = Gen + "/Materials/Shield_GripBarBright.mat";
+        // V9.3: the visible handle is made at run time by SalazarShieldGrab (old bronze grip, dark-gold wrap, fine green Slytherin rings). Here only its three plain MATERIALS are made
+        // (referenced by the component, so they are included in builds). The blue V9.1 material is deleted.
         GameFlowKit.EnsureFolder(Gen + "/Materials");
-        AssetDatabase.DeleteAsset(barMatPath);
-        var unlitSh = Shader.Find("Universal Render Pipeline/Unlit");
-        var barMat = new Material(unlitSh != null ? unlitSh : Shader.Find("Sprites/Default")) { name = "Shield_GripBarBright" };
-        if (barMat.HasProperty("_BaseColor")) barMat.SetColor("_BaseColor", new Color(0.6f, 1f, 1f, 1f));
-        AssetDatabase.CreateAsset(barMat, barMatPath);
-        barMat = AssetDatabase.LoadAssetAtPath<Material>(barMatPath);
+        AssetDatabase.DeleteAsset(Gen + "/Materials/Shield_GripBarBright.mat");
+        var hBronze = MakeSolid("Shield_HandleBronze", new Color(0.36f, 0.22f, 0.10f));
+        var hGold = MakeSolid("Shield_HandleDarkGold", new Color(0.62f, 0.45f, 0.16f));
+        var hGreen = MakeSolid("Shield_HandleGreen", new Color(0.05f, 0.34f, 0.19f));
         var gripCol = gripGo.AddComponent<BoxCollider>();                                     // a forgiving grab area around the bar
         gripCol.size = new Vector3(0.76f, 0.24f, 0.24f);
         var gripRb = gripGo.AddComponent<Rigidbody>();
@@ -141,7 +139,9 @@ public static partial class SalazarInstaller
         sg.socket = socket;
         sg.aimGrab = gripGrab;
         sg.gripBar = gripGo.transform;
-        sg.barMaterial = barMat;
+        sg.handleBronze = hBronze;
+        sg.handleGold = hGold;
+        sg.handleGreen = hGreen;
         Debug.Log(Tag + " SHIELD: socket \"" + ShieldSocketName + "\" at the pedestal (layer \"" + ShieldLayerName + "\" = " + layer + "), grab on the shield (off until Leviosa lifts it).");
     }
 
@@ -176,5 +176,38 @@ public static partial class SalazarInstaller
             }
         }
         if (problems == before) Debug.Log("[Salazar] VERIFY SHIELD: OK (XRGrabInteractable + XRSocketInteractor, own layer, kinematic body). The hand interaction itself must be tested with a headset.");
+    }
+}
+
+public static partial class SalazarInstaller
+{
+    const string BlockingPillar = "Pillar_4", BlockingPillarDecor = "PillarDecor_4";
+    static readonly Vector2 PillarNewXZ = new Vector2(4f, 5.5f);          // room coordinates; the pillar used to stand at (4, 3)
+
+    /// <summary>V9.2: the pillar (with its coiled snake) that hid the book and the cage from the shield's stand is moved 2.5 m sideways, beside the gate wall. The book, the cage and the crystals are not touched. Safe to run again.</summary>
+    static void MoveBlockingPillar(Scene scene)
+    {
+        int moved = 0;
+        foreach (var root in scene.GetRootGameObjects())
+            foreach (var t in root.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name != BlockingPillar && t.name != BlockingPillarDecor) continue;
+                Vector3 lp = t.localPosition;
+                if (Mathf.Abs(lp.x - PillarNewXZ.x) < 0.01f && Mathf.Abs(lp.z - PillarNewXZ.y) < 0.01f) { moved++; continue; }
+                if (Mathf.Abs(lp.x - 4f) > 0.05f || Mathf.Abs(lp.z - 3f) > 0.05f) { Debug.LogWarning(Tag + " PILLAR: \"" + t.name + "\" is at " + lp.ToString("0.00") + ", not where expected (4, y, 3); left alone."); continue; }
+                Undo.RecordObject(t, "Move pillar");
+                t.localPosition = new Vector3(PillarNewXZ.x, lp.y, PillarNewXZ.y);
+                EditorUtility.SetDirty(t);
+                moved++;
+                Debug.Log(Tag + " PILLAR: \"" + t.name + "\" moved from (4, " + lp.y.ToString("0.0") + ", 3) to (" + PillarNewXZ.x + ", " + lp.y.ToString("0.0") + ", " + PillarNewXZ.y + ") so it no longer hides the book and the cage.");
+            }
+        if (moved == 0) Debug.LogWarning(Tag + " PILLAR: " + BlockingPillar + " was not found; nothing moved.");
+    }
+
+    static void VerifyPillar(ref int problems)
+    {
+        foreach (var t in Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            if ((t.name == BlockingPillar || t.name == BlockingPillarDecor) && (Mathf.Abs(t.localPosition.x - 4f) < 0.05f && Mathf.Abs(t.localPosition.z - 3f) < 0.05f))
+            { Debug.LogError("[Salazar] VERIFY PILLAR: \"" + t.name + "\" is still in front of the book (4, 3). Run Install All."); problems++; }
     }
 }

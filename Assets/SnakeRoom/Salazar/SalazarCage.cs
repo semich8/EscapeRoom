@@ -134,20 +134,61 @@ public class SalazarCage : MonoBehaviour
     void Update()
     {
         if (!Hook() || m_Room.book == null) return;
-        bool shown = m_Room.book.gameObject.activeSelf;
-        if (shown != m_WasShown)
-        {
-            m_WasShown = shown;
-            if (shown) { Relocate(true); ResetPadlock(); }                 // before the parts are switched on, so nothing is moved while visible
-            if (parts != null) parts.SetActive(shown);
-            if (shown) OnBookShown(); else OnBookHidden();
-        }
-        if (shown && !Unlocked)
+        CheckBook();
+        if (m_Room.book.gameObject.activeSelf && !Unlocked)
         {
             Gate();
             if (Time.time - m_ShownAt > hintSeconds && Time.time >= m_NextHint && SalazarHold.Count == 0) Hint();
         }
         TestKeys();
+    }
+
+    /// <summary>V9.3: the book is also looked for after ALL Update calls and coroutines of the frame, just before drawing. If the room switched the book on later in the same frame than this
+    /// script's Update, the book would be drawn once at its real place (for as long as that frame lasts) before the rise could lower it.</summary>
+    void LateUpdate()
+    {
+        if (!Hook() || m_Room.book == null) return;
+        CheckBook();
+    }
+
+    void CheckBook()
+    {
+        bool shown = m_Room.book.gameObject.activeSelf;
+        if (!shown && !m_StandHidden) HideStand();                         // V9.3: the old stone stand is not there before the rise either
+        if (shown != m_WasShown)
+        {
+            m_WasShown = shown;
+            if (shown) { Relocate(true); ResetPadlock(); }                 // before the parts are switched on, so nothing is moved while visible
+            if (parts != null) parts.SetActive(shown);
+            if (shown) { OnBookShown(); ShowStand(); } else OnBookHidden();
+        }
+    }
+
+    bool m_StandHidden;
+    readonly System.Collections.Generic.List<Collider> m_HiddenCols = new System.Collections.Generic.List<Collider>();
+    readonly System.Collections.Generic.List<Renderer> m_HiddenRenderers = new System.Collections.Generic.List<Renderer>();
+
+    /// <summary>V9.3: before the Basilisk is stone only the empty room is seen: the old stone stand ("BookStand") is switched off (its renderers and colliders) until the rise brings it up with the book and the cage.</summary>
+    void HideStand()
+    {
+        if (m_Room == null) return;
+        m_StandHidden = true;
+        foreach (var t in m_Room.GetComponentsInChildren<Transform>(true))
+        {
+            if (t.name != "BookStand") continue;
+            foreach (var r in t.GetComponentsInChildren<Renderer>(true)) if (r.enabled) { r.enabled = false; m_HiddenRenderers.Add(r); }
+            foreach (var c in t.GetComponentsInChildren<Collider>(true)) if (c.enabled) { c.enabled = false; m_HiddenCols.Add(c); }
+        }
+    }
+
+    void ShowStand()
+    {
+        if (!m_StandHidden) return;
+        m_StandHidden = false;
+        foreach (var r in m_HiddenRenderers) if (r != null) r.enabled = true;
+        foreach (var c in m_HiddenCols) if (c != null) c.enabled = true;
+        m_HiddenRenderers.Clear();
+        m_HiddenCols.Clear();
     }
 
     /// <summary>Puts the doors and the cap back in the closed pose (an Animator that is switched off keeps the last pose).</summary>
@@ -228,6 +269,7 @@ public class SalazarCage : MonoBehaviour
     void Restore()
     {
         FinishRiders();
+        ShowStand();
         HoldBookHeight(false);
         if (m_Room == null) return;
         if (m_OrigDistance >= 0f) m_Room.bookOpenDistance = m_OrigDistance;
