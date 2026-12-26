@@ -53,8 +53,9 @@ public class SalazarShieldGrab : MonoBehaviour
         if (shield == null) shield = GetComponent<ShieldTarget>();
         if (grab != null)
         {
-            grab.selectEntered.AddListener(a => GripBegin());
-            grab.selectExited.AddListener(a => HandOut());
+            // V15: only real hands are counted. The pedestal's socket also "selects" the shield; it was counted as a hand, stayed in the count, and the aim handle then never started the aiming
+            grab.selectEntered.AddListener(a => { if (!(a.interactorObject is XRSocketInteractor)) GripBegin(); });
+            grab.selectExited.AddListener(a => { if (!(a.interactorObject is XRSocketInteractor)) HandOut(); });
             grab.enabled = false;
         }
         EnsureBarVisual();
@@ -192,6 +193,7 @@ public class SalazarShieldGrab : MonoBehaviour
         if (aimGrab != null && aimGrab.enabled != aimWant)
         {
             if (!aimWant && m_Holders > 0 && aimGrab.isSelected) { m_Holders = 0; SalazarHold.End(); shield.ManualAim(false); }
+            if (aimWant && m_Holders > 0) { m_Holders = 0; SalazarHold.End(); shield.gripHeld = false; }      // V15: nobody can hold the handle before it is there
             aimGrab.enabled = aimWant;
             Debug.Log("[Salazar] SHIELD GRIP BAR: " + (aimWant ? "ready (a hand may hold it)" : "off") + ". layers=" + (int)aimGrab.interactionLayers + " colliders=" + aimGrab.colliders.Count);
         }

@@ -555,9 +555,9 @@ public class SalazarPuzzle : MonoBehaviour
             case Step.Ice: ice.DebugMelt(); break;
             case Step.Key:
                 if (!key.IsFree) Debug.Log("[Salazar] TEST: the key is not free yet (the ice is still melting).");
-                else key.DebugDropAt(socket.transform.position + Vector3.up * 0.1f);
+                else Debug.Log("[Salazar] TEST: the key waits in the chest. Take it by hand; the desktop key O puts it into the lock.");      // V15: "next step" never moves the key by itself
                 break;
-            case Step.Socket: key.DebugDropAt(socket.transform.position + Vector3.up * 0.1f); break;
+            case Step.Socket: Debug.Log("[Salazar] TEST: bring the key to the lock by hand (desktop: O)."); break;
             case Step.Wheel: wheel.DebugTurn(); break;
             default: Debug.Log("[Salazar] TEST: nothing more to do."); break;
         }
@@ -585,6 +585,7 @@ public class SalazarPuzzle : MonoBehaviour
     void TestKeys()
     {
 #if UNITY_EDITOR
+        if (UnityEngine.XR.XRSettings.isDeviceActive) return;      // V15: the desktop shortcuts are dead while a headset runs, also in the editor
         var kb = Keyboard.current;
         if (kb == null) return;
         if (kb.yKey.wasPressedThisFrame) ForceStart();

@@ -728,8 +728,18 @@ MonoBehaviour:
   - {fileID: 8736661028334727731}
   - {fileID: 3598254934845347770}
   - {fileID: -6332047318307345781}
+  - {fileID: -3658755401481097319}
   - {fileID: 1170704673688743257}
+  - {fileID: -512639738455905201}
+  - {fileID: -7731555013315793487}
+  - {fileID: 6323932098958093269}
+  - {fileID: -6625702367642998031}
+  - {fileID: 5328920377355747754}
   - {fileID: 5153017048313567732}
+  - {fileID: 589774905401401839}
+  - {fileID: -2541235099540828614}
+  - {fileID: -5316221311497344614}
+  - {fileID: -4755127453295736237}
   - {fileID: -8705318006256794946}
   - {fileID: 6481653220666705815}
   - {fileID: 7393116930172532905}
@@ -769,16 +779,6 @@ MonoBehaviour:
   - {fileID: 6854443372140345734}
   - {fileID: 8347051584439025853}
   - {fileID: 2684350569200705238}
-  - {fileID: 5328920377355747754}
-  - {fileID: -7731555013315793487}
-  - {fileID: -3658755401481097319}
-  - {fileID: 6323932098958093269}
-  - {fileID: 589774905401401839}
-  - {fileID: -5316221311497344614}
-  - {fileID: -6625702367642998031}
-  - {fileID: -512639738455905201}
-  - {fileID: -2541235099540828614}
-  - {fileID: -4755127453295736237}
   customLoaderName: 
   m_renderMode: 0
   m_latencyOptimization: 0
@@ -1309,7 +1309,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 90ae1e8c3c7a542bba339faf2e771c5a, type: 3}
   m_Name: AndroidXRSupportFeature Android
   m_EditorClassIdentifier: 
-  m_enabled: 1
+  m_enabled: 0
   nameUi: Android XR Support
   version: 1.0.0
   featureIdInternal: com.unity.openxr.feature.androidxr-support
@@ -1447,7 +1447,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 10e4854d42a94cccbb16cf9736c37576, type: 3}
   m_Name: OpenXRLifeCycleFeature Android
   m_EditorClassIdentifier: 
-  m_enabled: 1
+  m_enabled: 0
   nameUi: 
   version: 0.1.0
   featureIdInternal: AndroidXR-OpenXRLifeCycle
@@ -2872,7 +2872,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 74906b43825373045a3ab2660f8002b4, type: 3}
   m_Name: DisplayUtilitiesFeature Android
   m_EditorClassIdentifier: 
-  m_enabled: 1
+  m_enabled: 0
   nameUi: 'Android XR: Display Utilities'
   version: 0.1.0
   featureIdInternal: com.unity.openxr.feature.androidxr-display-utilities
@@ -3082,7 +3082,7 @@ MonoBehaviour:
   nameUi: 'Android XR: Anchors'
   version: 0.1.0
   featureIdInternal: com.unity.openxr.feature.arfoundation-androidxr-anchor
-  openxrExtensionStrings: XR_ANDROID_trackables XR_ANDROID_device_anchor_persistence
+  openxrExtensionStrings: XR_ANDROID_trackables
   company: Unity Technologies
   priority: 0
   targetOpenXRApiVersion: 

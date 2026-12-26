@@ -59,7 +59,7 @@ public class IntroCutsceneController : MonoBehaviour
         {
             var m = r.sharedMaterial;
             if (m == null || !m.HasProperty("_BaseColor") || r is ParticleSystemRenderer) continue;
-            if (cam != null && r.transform.IsChildOf(cam.transform.root)) continue;
+            if (cameraRig != null && r.transform.IsChildOf(cameraRig)) continue;     // V15: the rig is a child of World, so its root was the whole scene and nothing went dark
             m_Rends.Add(r); m_Base.Add(m.GetColor("_BaseColor"));
         }
         if (dust != null) dust.SetActive(false);

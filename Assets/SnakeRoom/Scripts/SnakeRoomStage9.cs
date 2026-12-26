@@ -46,7 +46,7 @@ public class SnakeRoomStage9 : MonoBehaviour
     public bool watchingEyes = false;
     public int maxEyePairs = 3;
     [Tooltip("A very faint mist crawling over the floor.")]
-    public bool creepingMist = true;
+    public bool creepingMist = false;       // V15: off, its pale green puffs were seen as discs in the dark
     [Tooltip("A heartbeat while the snake is awake. Faster and louder when a beam is near.")]
     public bool heartbeat = true;
     [Range(0f, 1f)] public float heartbeatVolume = 0.8f;
@@ -1071,6 +1071,8 @@ public class SnakeRoomStage9 : MonoBehaviour
     // ---------------------------------------------------------------- stage 10: dark until Lumos
 
     bool m_AmbientDark;
+    float m_Dark = 1f;
+    void OnDestroy() { Shader.SetGlobalFloat("_SRDark", 0f); }
 
     // Until the first Lumos of an attempt the room is nearly black: the bowl, the stand with its ring and beam are not drawn at all, and the room's faint ambient light is reduced.
     void UpdateReveal()
@@ -1083,13 +1085,16 @@ public class SnakeRoomStage9 : MonoBehaviour
             m_PedHolder.gameObject.SetActive(m_Revealed);
         if (m_RingHolder != null && m_RingHolder.gameObject.activeSelf != m_Revealed)
             m_RingHolder.gameObject.SetActive(m_Revealed);
+        // V15: one number tells every shader of the chamber, its fires and its air how dark it is. Opens like an eye: slowly at first, then all at once. Pictures only: the game's own darkness rules read Lumos, not this.
+        m_Dark = Mathf.MoveTowards(m_Dark, m_Revealed || !darkerStart ? 0f : 1f, Time.deltaTime / (m_Revealed ? 1.1f : 0.05f));
+        Shader.SetGlobalFloat("_SRDark", Mathf.SmoothStep(0f, 1f, m_Dark)); m_Room.airDark = m_Dark;
         // darker air before the first Lumos (the room controller sets the normal ambient light when the player walks in; here it is lowered / given back)
         if (m_Room.PlayerInside && darkerStart)
         {
             bool dark = !m_Revealed;
             if (dark)
             {
-                Color c = m_Room.ambientColor * 0.05f;
+                Color c = m_Room.ambientColor * 0.02f;
                 if (RenderSettings.ambientLight != c)
                 {
                     RenderSettings.ambientLight = c;

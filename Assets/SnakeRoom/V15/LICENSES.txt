@@ -1,0 +1,22 @@
+V15 - origin and licence of everything new in this folder
+
+Textures/medieval_blocks_03_*      Poly Haven (polyhaven.com), CC0. Used for the chamber walls and the petrified Basilisk.
+Textures/V15_writing.png           made for this project by our own script.
+Textures/V15_Vol_*                 graded copies of this project's own light volumes (V12).
+Textures/V15_skin_a/n/m.png        copied from the teammate's room project.
+Meshes/V15_RightHand, V15_LeftHand made from the teammate's hands.geo (reduced, wrist shortened). Its base is the MakeHuman base mesh,
+                                   listed as CC0 in the teammate's Assets/_Project/Docs/CREDITS_LICENSES.md; posed and sculpted by the teammate.
+Meshes/V15_Wand                    the teammate's own WandMesh, reduced.
+Audio/V15_FireLoop.wav             the teammate's own loop_fire.wav (synthesised by the teammate's script, not a recording).
+Editor/MeshDiet.cs                 the teammate's own mesh reduction script, copied into the namespace SnakeRoomTools.
+All other meshes, materials, shaders and scripts: made for this project.
+
+TEAMMATE'S PERMISSION
+The teammate has explicitly approved the reuse of all her assets in this project, including the hands, wand, textures, audio and scripts.
+Recorded on 27 December 2026, as confirmed by the owner of this project. This covers her own work: the posing and sculpting of the hands,
+the skin maps, the wand, the fire loop and MeshDiet.cs.
+
+THIRD-PARTY SOURCES (her permission does not replace these; keep this list with the files)
+Human base mesh of the hands       MakeHuman, https://github.com/makehumancommunity/makehuman, folder makehuman/data, CC0 1.0 (LICENSE.ASSETS.md there)
+medieval_blocks_03                 Poly Haven, https://polyhaven.com/a/medieval_blocks_03, CC0 1.0
+Her full list of sources is in her project: Assets/_Project/Docs/CREDITS_LICENSES.md. Any further asset taken from there keeps the licence listed there.

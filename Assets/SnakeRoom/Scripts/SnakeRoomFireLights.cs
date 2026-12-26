@@ -74,10 +74,11 @@ public class SnakeRoomFireLights : MonoBehaviour
         var cam = Camera.main;
         Vector3 eye = cam != null ? cam.transform.position : transform.position;
         s_List.Clear();
+        float dark = Shader.GetGlobalFloat("_SRDark");       // V15: before the first Lumos no fire lights the chamber
         foreach (var src in SnakeRoomFireSource.All)
         {
             if (src == null) continue;
-            float strength = src.Strength;
+            float strength = src.Strength * 0.5f * (1f - 0.985f * dark);
             if (strength <= 0.01f) continue;
             float d2 = (src.transform.position - eye).sqrMagnitude;
             s_List.Add(new Candidate { score = strength / (1f + d2 * 0.02f), strength = strength, source = src });

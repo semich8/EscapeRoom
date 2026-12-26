@@ -7,6 +7,7 @@ Shader "SnakeRoom/V13Basilisk"
         _BaseMap ("Scales (albedo, alpha = shine)", 2D) = "white" {}
         [Normal] _BumpMap ("Scales (normal map)", 2D) = "bump" {}
         [NoScaleOffset] _NoiseMap ("Noise", 2D) = "gray" {}
+        [NoScaleOffset] _StoneMap ("Stone scan", 2D) = "gray" {}
         [NoScaleOffset] _EnvCube ("Reflection", Cube) = "black" {}
         _Rep ("Pictures round the body (whole number)", Float) = 2
         _BackColor ("Back", Color) = (0.030, 0.045, 0.022, 1)
@@ -95,7 +96,7 @@ Shader "SnakeRoom/V13Basilisk"
             SAMPLER(sampler_BaseMap);
             TEXTURE2D(_BumpMap);
             SAMPLER(sampler_BumpMap);
-            TEXTURE2D(_NoiseMap); SAMPLER(sampler_NoiseMap);
+            TEXTURE2D(_NoiseMap); SAMPLER(sampler_NoiseMap); TEXTURE2D(_StoneMap);
             TEXTURECUBE(_EnvCube); SAMPLER(sampler_EnvCube);
 
             struct Attributes
@@ -183,9 +184,16 @@ Shader "SnakeRoom/V13Basilisk"
                 half luma = dot(albedo, half3(0.3, 0.59, 0.11));
                 half4 fine = SAMPLE_TEXTURE2D(_NoiseMap, sampler_NoiseMap, uv * float2(11.0, 11.0));
                 half crack = smoothstep(0.10, 0.02, SAMPLE_TEXTURE2D(_NoiseMap, sampler_NoiseMap, uv * float2(1.6, 1.6) + (mid.rg - 0.5) * 0.09).a);
-                half3 stoneAlbedo = half3(0.150, 0.180, 0.195) * lerp(0.22, 1.0, saturate(t.a * t.a * skin + (1.0 - skin) * 0.7)) * (0.35 + 0.65 * smoothstep(0.25, 0.75, mid.g) + 0.45 * (fine.b - 0.35));
-                stoneAlbedo = lerp(stoneAlbedo, half3(0.060, 0.085, 0.045), smoothstep(0.52, 0.78, mid.r * 0.6 + big.r * 0.4) * 0.75);      // moss in the hollows
-                stoneAlbedo *= (1.0 - 0.9 * crack) * (1.0 - 0.72 * flesh);
+                // V15: real dressed stone (a scan) carries the colour; the scales stay as worn relief, veins and lichen break the grey
+                half3 rock = SAMPLE_TEXTURE2D(_StoneMap, sampler_BumpMap, uv * float2(2.1, 2.1) * 0.55 + 0.21).rgb, rock2 = SAMPLE_TEXTURE2D(_StoneMap, sampler_BumpMap, uv.yx * float2(0.31, 0.37)).rgb;
+                half rl = dot(rock, half3(0.33, 0.34, 0.33)), rl2 = dot(rock2, half3(0.33, 0.34, 0.33)); half worn = smoothstep(0.35, 0.75, big.g * 0.6 + mid.b * 0.4);
+                half relief = lerp(lerp(0.16, 1.0, saturate(t.a * t.a * 1.15)), 0.80, worn * 0.20); relief = lerp(0.75, relief, skin);
+                half3 stoneAlbedo = lerp(half3(0.120, 0.124, 0.126), half3(0.178, 0.174, 0.162), smoothstep(0.25, 0.80, big.b * 0.55 + mid.r * 0.45)) * lerp(0.75, 1.30, saturate(rl * 2.0)) * lerp(0.80, 1.20, saturate(rl2 * 2.0)) * relief;
+                half vein = smoothstep(0.030, 0.0, abs(big.r - 0.5 + (fine.g - 0.5) * 0.05)); stoneAlbedo = lerp(stoneAlbedo, half3(0.27, 0.26, 0.235), vein * 0.22);                 // pale mineral veins
+                stoneAlbedo = lerp(stoneAlbedo, half3(0.038, 0.056, 0.030), smoothstep(0.56, 0.78, mid.r * 0.5 + big.r * 0.5) * 0.35 * (1.0 - 0.5 * t.a));      // moss in the hollows
+                half lichen = smoothstep(0.56, 0.68, fine.r * 0.45 + mid.g * 0.55) * saturate(input.normalWS.y + 0.45); stoneAlbedo = lerp(stoneAlbedo, half3(0.24, 0.24, 0.19) * (0.6 + 0.8 * fine.g), lichen * 0.14);
+                stoneAlbedo *= lerp(0.42, 1.0, saturate(input.normalWS.y * 0.75 + 0.75));      // the underside lies in its own shadow
+                stoneAlbedo *= (1.0 - 0.75 * crack * skin) * (1.0 - 0.72 * flesh);
                 albedo = lerp(albedo, stoneAlbedo, stone);
                 gloss *= 1.0 - 0.92 * stone;
 

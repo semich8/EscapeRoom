@@ -30,12 +30,15 @@ Material:
     m_Ints: []
     m_Floats:
     - _Billboard: 1
-    - _Core: 0.85
-    - _Gain: 0.95
-    - _Ragged: 0.6
-    - _Speed: 0.95
+    - _Core: 0.8
+    - _Cover: 0.5
+    - _Gain: 1.15
+    - _Hide: 1
+    - _Ragged: 0.62
+    - _Speed: 0.85
     m_Colors:
-    - _BaseColor: {r: 1, g: 0.42, b: 0.09, a: 1}
-    - _Deep: {r: 0.55, g: 0.22, b: 0.15, a: 1}
+    - _BaseColor: {r: 1, g: 0.3, b: 0.035, a: 1}
+    - _Deep: {r: 0.55, g: 0.16, b: 0.1, a: 1}
+    - _Tip: {r: 1, g: 0.72, b: 0.2, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

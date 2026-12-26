@@ -149,7 +149,7 @@ Shader "SnakeRoom/V13Artifact"
 
                 half3 irr, L; half d, ao;
                 half3 lit = SRVolLight(i.positionWS, Ng, N, irr, L, d, ao) * _Diffuse;
-                half open = lerp(1.0, lerp(0.05, 1.0, saturate(max(_WandLightColor.r, max(_WandLightColor.g, _WandLightColor.b)) * 1.5)), _Chamber);     // the chamber's dark start
+                half open = (1.0 - 0.97 * _Chamber * (half)saturate(_SRDark)) * lerp(1.0, lerp(0.05, 1.0, saturate(max(_WandLightColor.r, max(_WandLightColor.g, _WandLightColor.b)) * 1.5)), _Chamber);     // the chamber's dark start
                 lit *= open; irr *= open;
                 ao *= lerp(1.0, mask.r, 0.85);
                 half3 amb = _AmbCol.rgb * _Ambient * (0.65 + 0.35 * N.y) * open;

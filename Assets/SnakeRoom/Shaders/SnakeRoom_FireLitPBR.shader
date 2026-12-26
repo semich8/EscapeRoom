@@ -164,6 +164,13 @@ Shader "SnakeRoom/FireLitPBR"
                 float3 Ng = normalize(input.normalWS);
                 half4 albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, SRAlbedoUV(input.positionWS, Ng, input.uv)) * _BaseColor;
                 half cavity, smoothV;
+                if (_DetailMode > 1.5)
+                {   // V15: big blurred patches break the repeat; damp, darker stone near the floor and in streaks
+                    float2 bu = SRAlbedoUV(input.positionWS, Ng, input.uv); half big = dot(SAMPLE_TEXTURE2D_BIAS(_BaseMap, sampler_BaseMap, bu * 0.13 + 0.37, 3.0).rgb, half3(0.33, 0.34, 0.33)); half big2 = dot(SAMPLE_TEXTURE2D_BIAS(_BaseMap, sampler_BaseMap, bu * float2(0.41, 0.07) + 0.11, 3.0).rgb, half3(0.33, 0.34, 0.33));
+                    half rel = saturate(big / max(0.02, dot(SAMPLE_TEXTURE2D_LOD(_BaseMap, sampler_BaseMap, 0.5, 11).rgb, half3(0.33, 0.34, 0.33))) - 0.5); albedo.rgb *= lerp(0.62, 1.22, rel);
+                    half wall = 1.0 - saturate(abs(Ng.y) * 1.4); half damp = wall * saturate(1.15 - (input.positionWS.y + 100.0) * 0.55 + (big2 * 3.0 - 0.6)); albedo.rgb *= lerp(half3(1, 1, 1), half3(0.46, 0.53, 0.47), saturate(damp) * 0.85);
+                    albedo.rgb *= lerp(1.0, 0.55, wall * saturate((input.positionWS.y + 94.6) * 0.7));      // soot under the ceiling
+                }
                 float3 N = SRDetailNormal(input.positionWS, Ng, input.uv, cavity, smoothV);
                 float3 V = normalize(_WorldSpaceCameraPos - input.positionWS);
 
@@ -193,7 +200,8 @@ Shader "SnakeRoom/FireLitPBR"
                 env += SRVolColor(input.positionWS + R * 1.2) * specTint * (volK * (half)_EnvStrength * 2.0);
             #endif
                 { half fl = dot(fire, half3(0.35, 0.5, 0.15)); half warm = saturate((fire.r - fire.g) * 4.0 / (fire.r + 0.02)); fire = lerp(fire, lerp(fl.xxx, fire, 0.62) * 0.78, warm); }      // V14: firelight without the orange paint
-                half3 color = diffuseAlbedo * (volLit + input.lighting + wand * _Lit + fire + SRCoolFill((half3)N) * _Lit + _SelfLight.rgb) * cavity + fireSpec + env * _Lit;
+                half lightOn = 1.0 - 0.985 * (half)saturate(_SRDark); volLit *= lightOn; env *= lightOn;
+                half3 color = diffuseAlbedo * (volLit + input.lighting * lightOn + wand * _Lit + fire + (SRCoolFill((half3)N) * _Lit * 0.55 + _SelfLight.rgb * 0.6) * lightOn) * cavity + fireSpec + env * _Lit;
                 color = lerp(MixFog(color, input.fogFactor), color, saturate(beam * 2.0) * 0.6 * _Lit);
                 color += _WandLightColor.rgb * (falloff * 0.12 * (1.0 - ComputeFogIntensity(input.fogFactor)));
             #if !defined(_DITHER_FADE)

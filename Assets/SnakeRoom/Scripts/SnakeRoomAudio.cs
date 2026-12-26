@@ -106,13 +106,15 @@ public class SnakeRoomAudio : MonoBehaviour
         m_Success = MakeSource("SR_Success", transform, false, false, 1f, 500f);
         if (fireBowl != null)
             m_FireBowlSrc = MakeSource("SR_FireBowl", fireBowl.transform, true, true, 2f, 22f);
+        SalazarBus.Route(m_FireBowlSrc, SalazarBus.Bus.Ambience);
         m_TailSrc = MakeSource("SR_Tail", transform, true, true, 2f, 22f);
         int t = torches != null ? torches.Length : 0;
         m_PTorchLit = new bool[t];
         m_TorchSrc = new AudioSource[t];
         for (int i = 0; i < t; i++)
             if (torches[i] != null)
-                m_TorchSrc[i] = MakeSource("SR_Torch_" + i, torches[i].transform, true, true, 1.5f, 14f);
+                m_TorchSrc[i] = MakeSource("SR_Torch_" + i, torches[i].transform, true, true, 1.5f, 9f);
+        foreach (var ts in m_TorchSrc) SalazarBus.Route(ts, SalazarBus.Bus.Ambience);
         if (caveReverb)
         {
             var go = new GameObject("SR_ReverbZone");
@@ -318,7 +320,7 @@ public class SnakeRoomAudio : MonoBehaviour
         {
             StartLoop(m_FireBowlSrc, fireLoopClip != null ? fireLoopClip : SnakeRoomSynth.FireLoop());
             m_FireBowlSrc.transform.position = fireBowl.transform.position + Vector3.up * 1f;
-            Fade(m_FireBowlSrc, inside && fireBowl.IsLit ? 0.75f * ambienceVolume * SalazarBus.FireLoopLevel : 0f, dt, 1.0f);
+            Fade(m_FireBowlSrc, inside && fireBowl.IsLit ? 0.42f * ambienceVolume * SalazarBus.FireLoopLevel : 0f, dt, 1.0f);
         }
         // torches
         if (m_TorchSrc != null)
@@ -327,7 +329,7 @@ public class SnakeRoomAudio : MonoBehaviour
                 var s = m_TorchSrc[i];
                 if (s == null || torches[i] == null) continue;
                 StartLoop(s, fireLoopClip != null ? fireLoopClip : SnakeRoomSynth.FireLoop());
-                Fade(s, inside ? 0.3f * ambienceVolume * torches[i].Level * SalazarBus.FireLoopLevel : 0f, dt, 0.6f);
+                Fade(s, inside ? 0.13f * ambienceVolume * torches[i].Level * SalazarBus.FireLoopLevel : 0f, dt, 0.6f);
             }
         // tail
         if (m_TailSrc != null && tailPass != null)

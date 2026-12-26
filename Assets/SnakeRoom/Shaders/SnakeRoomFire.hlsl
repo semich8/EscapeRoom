@@ -10,6 +10,7 @@
 
 float4 _SRFirePos[SR_FIRE_MAX];
 float4 _SRFireCol[SR_FIRE_MAX];
+float _SRDark;      // V15: 1 = the chamber before the first Lumos (nearly black), 0 = normal. Set by SnakeRoomStage9.
 
 half3 SRFireLight(float3 positionWS, half3 normalWS)
 {

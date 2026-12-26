@@ -326,6 +326,8 @@ public class SnakeRoomController : MonoBehaviour
 
     public float airFadeDistance = 4.5f;     // stage 17: the light of the outside fades into the room's darkness over the last metres before the doorway
     float m_AirBlend;
+    [System.NonSerialized] public float airDark = 1f;     // V15: 1 before the first Lumos (SnakeRoomStage9)
+    [Tooltip("V15: the lobby is part of this room: the outside fog (grey-blue in the forest) never shows through its doorway.")] public float lobbyDepth = 7f;
 
     void LateUpdate()
     {
@@ -341,6 +343,8 @@ public class SnakeRoomController : MonoBehaviour
             float d = Mathf.Sqrt(dx * dx + dy * dy + dz * dz);
             target = Mathf.Clamp01(1f - d / airFadeDistance);
             target = target * target * (3f - 2f * target);               // smooth start and end
+            Vector3 lp = transform.InverseTransformPoint(cam.transform.position);
+            if (Mathf.Abs(lp.x) < 2.2f && lp.z < -roomHalfSize.z + 0.5f && lp.z > -roomHalfSize.z - lobbyDepth && lp.y > -1f && lp.y < 5f) { target = 1f; m_AirBlend = 1f; }
             if (SnakeRoomEntranceDoor.NearDoor)
                 target = 1f;           // stage 13: the entrance door is opening: the room is dark from the first crack (not lit by the corridor)
         }
@@ -376,10 +380,11 @@ public class SnakeRoomController : MonoBehaviour
         }
         float outDensity = m_SavedFog ? m_SavedFogDensity : 0f;
         Color outFog = m_SavedFog ? m_SavedFogColor : fogColor;
-        Color amb = Color.Lerp(outAmbient, ambientColor, k);
+        Color amb = Color.Lerp(outAmbient, ambientColor * Mathf.Lerp(1f, 0.02f, airDark), k);
+        Color air = Color.Lerp(new Color(0.010f, 0.016f, 0.021f), new Color(0.0012f, 0.0016f, 0.0024f), airDark);       // V15: no green haze, black before Lumos
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.Exponential;
-        RenderSettings.fogColor = Color.Lerp(outFog, fogColor, k);
+        RenderSettings.fogColor = Color.Lerp(outFog, air, k);
         RenderSettings.fogDensity = Mathf.Lerp(outDensity, fogDensity, k);
         RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
         RenderSettings.ambientLight = amb;

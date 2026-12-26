@@ -1,0 +1,86 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: V13_Skin
+  m_Shader: {fileID: 4800000, guid: d37e6cb493af3bd488254a45d3d800ff, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 2800000, guid: 8199c07baa69b6b4baba6d774ee0f113, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _EngraveMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _EnvCube:
+        m_Texture: {fileID: 8900000, guid: dde6627b9f28d1944abc88b1002669d7, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MaskMap:
+        m_Texture: {fileID: 2800000, guid: 58ca33403870090489503449bc0d0b24, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _NormalMap:
+        m_Texture: {fileID: 2800000, guid: 212d3e5df0452d34db3cd119627a2adf, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _VolCol:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _VolDir:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _Ambient: 1
+    - _Bump: 0.8
+    - _Chamber: 0
+    - _Cull: 2
+    - _Diffuse: 0.2
+    - _Engrave: 0
+    - _Env: 0.15
+    - _FadeDuration: 0
+    - _FloorY: -100
+    - _GemGlow: 1
+    - _Grime: 0
+    - _Macro: 0
+    - _MapMode: 0
+    - _Metallic: 0
+    - _Mode: 1
+    - _Pit: 0
+    - _RoughMul: 1.1
+    - _Tile: 2
+    - _UseVC: 0
+    m_Colors:
+    - _AmbCol: {r: 0.5, g: 0.44, b: 0.39, a: 1}
+    - _BaseColor: {r: 1.15, g: 0.8, b: 0.64, a: 1}
+    - _Color: {r: 1, g: 1, b: 1, a: 1}
+    - _Emit: {r: 0, g: 0, b: 0, a: 0}
+    - _EnamelColor: {r: 0.02, g: 0.15999997, b: 0.089999996, a: 1}
+    - _FadeDistance: {r: 1000, g: 1001, b: 0, a: 0}
+    - _SelfLight: {r: 0, g: 0, b: 0, a: 0}
+    - _VolInv: {r: 1, g: 1, b: 1, a: 0}
+    - _VolMin: {r: 0, g: 0, b: 0, a: 0}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

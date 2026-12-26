@@ -15,8 +15,8 @@ public static class SalazarBus
     public enum Bus { Music, Ambience, Sfx, Ui }
 
     public const float MusicLevel = 0.30f;
-    /// <summary>V6: the continuous fire/torch crackle loops were unpleasant and are OFF everywhere (the flames stay as pictures). 1 = the old loudness.</summary>
-    public const float FireLoopLevel = 0f;
+    /// <summary>V15: on again, with the partner room's soft fireplace loop (the harsh built-in loops of V6 stay off).</summary>
+    public const float FireLoopLevel = 1f;
     static AudioClip s_Silent;
     /// <summary>A one-second silent loop (the old fire loop's place, so nothing else has to change).</summary>
     public static AudioClip SilentLoop()

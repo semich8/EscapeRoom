@@ -524,6 +524,14 @@ public class SnakeRoomStage10 : MonoBehaviour
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             r.receiveShadows = false;
         }
+        // V15: written by a hand, stroke by stroke (a picture for every message); the letters of the font only found the free place on the wall
+        var blood = SnakeRoomV13Art.I != null ? SnakeRoomV13Art.I.T("Blood") : null; int msg = text.StartsWith("THE C") ? 0 : text.StartsWith("ENEM") ? 1 : text.StartsWith("HER") ? 2 : text.StartsWith("sss") ? 3 : -1;
+        if (blood != null && r != null && msg >= 0)
+        {
+            float[] asp = { 4.408f, 4.408f, 5.024f, 3.017f }, y0 = { 0f, 560f, 1120f, 1680f }, h0 = { 560f, 560f, 560f, 368f }; Vector3 bs = t.textBounds.size; float w = bs.x * 1.22f, h = w / asp[msg]; if (h > bs.y * 1.6f) { h = bs.y * 1.6f; w = h * asp[msg]; }
+            var q = new Mesh { name = "Writing" + msg }; q.vertices = new[] { new Vector3(-w / 2, -h / 2), new Vector3(w / 2, -h / 2), new Vector3(w / 2, h / 2), new Vector3(-w / 2, h / 2) }; float v1 = 1f - y0[msg] / 2048f, v0 = v1 - h0[msg] / 2048f; q.uv = new[] { new Vector2(0, v0), new Vector2(1, v0), new Vector2(1, v1), new Vector2(0, v1) }; q.triangles = new[] { 0, 2, 1, 0, 3, 2 }; q.RecalculateBounds();
+            var hand = new GameObject("ByHand"); hand.transform.SetParent(go.transform, false); hand.transform.localPosition = t.textBounds.center; hand.AddComponent<MeshFilter>().sharedMesh = q; var hr = hand.AddComponent<MeshRenderer>(); hr.sharedMaterial = blood; hr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; hr.receiveShadows = false; r.enabled = false; return true;
+        }
         // V14: paint that soaked into the wall: the stone, its joints and its light stay visible through the letters
         var ink = SnakeRoomV13Art.I != null ? SnakeRoomV13Art.I.T("Inscription") : null;
         if (ink != null && r != null && t.fontSharedMaterial != null)

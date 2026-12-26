@@ -29,6 +29,7 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _Leaf: 0
     - _Mirror: 1
     m_Colors:
     - _Light: {r: 0.8, g: 0.74, b: 0.6399999, a: 1}
