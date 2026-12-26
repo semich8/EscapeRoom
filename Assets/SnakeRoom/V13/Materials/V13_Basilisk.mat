@@ -1,0 +1,69 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: V13_Basilisk
+  m_Shader: {fileID: 4800000, guid: 78350876c2555024c9ca60ff53e48a42, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords:
+  - _SRVOL
+  m_InvalidKeywords:
+  - _SHEDMODE_ON
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 2800000, guid: 8e1caf3be24b0422e9597433774fb64b, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _BumpMap:
+        m_Texture: {fileID: 2800000, guid: c62538fc1ad388047896de15dda75dc5, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _VolCol:
+        m_Texture: {fileID: 11700000, guid: 2e43039440493b44e92cec4bdae2b08b, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _VolDir:
+        m_Texture: {fileID: 11700000, guid: 6d0b087334a8b174cbbfe875ae070387, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _BumpScale: 1.05
+    - _DetailNorm: 0.45
+    - _Gloss: 0.55
+    - _GlossPower: 60
+    - _ShedBump: 1
+    - _ShedMode: 1
+    - _StoneAmount: 0
+    - _StoneFloor: 0
+    - _StoneSpread: 0
+    - _UseVol: 1
+    - _VRepeat: 4.3
+    - _VolGain: 3.2
+    m_Colors:
+    - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
+    - _BoneColor: {r: 0.62, g: 0.55, b: 0.4, a: 1}
+    - _FleshColor: {r: 0.16, g: 0.035, b: 0.04, a: 1}
+    - _SelfLight: {r: 0.012, g: 0.015, b: 0.01, a: 1}
+    - _Shed: {r: 128, g: 85, b: 4, a: 512}
+    - _StoneColor: {r: 0.5, g: 0.5, b: 0.52, a: 1}
+    - _Tint: {r: 1, g: 1, b: 1, a: 1}
+    - _VolInv: {r: 0.0625, g: 0.14084508, b: 0.0625, a: 0}
+    - _VolMin: {r: -8, g: -100.1, b: -8, a: 0}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

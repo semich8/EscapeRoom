@@ -44,9 +44,9 @@ public class ShieldTarget : SpellTarget
     [Tooltip("Seconds the shield takes to fly in once it is near the pedestal.")]
     public float captureFlySeconds = 0.9f;
     [Tooltip("The line shown when the shield is lifted.")]
-    public string liftedMessage = "המגן באוויר! הובילו אותו בשרביט אל המעמד המואר";
+    public string liftedMessage = "";
     [Tooltip("The line shown when the player let it go before reaching the pedestal.")]
-    public string droppedMessage = "המגן חזר למקומו";
+    public string droppedMessage = "";
 
     [Header("Final polish - the player may also take the carried shield in a hand (see SalazarShieldGrab)")]
     [Tooltip("True while a hand holds the lifted shield (SalazarShieldGrab sets it). The wand then does not move the shield.")]
@@ -56,7 +56,7 @@ public class ShieldTarget : SpellTarget
     [Tooltip("On: the lifted shield floats within arm's reach of the controller and does NOT land by itself near the pedestal; the player puts it into the pedestal's socket by hand.")]
     public bool handPlacement;
     public float handReach = 0.7f;
-    public string handLiftedMessage = "המגן באוויר ובהישג יד! אחזו בו בלחצן האחיזה והניחו אותו על המעמד המואר";
+    public string handLiftedMessage = "אחזו במגן בלחצן האחיזה";
     bool m_LeviosaAim, m_ManualAim;
 
     bool m_Carried;
@@ -434,7 +434,7 @@ public class ShieldTarget : SpellTarget
         m_NextHint = Time.time + Mathf.Max(8f, firstReminderAfterSeconds);   // stage 6f: reminders come much later (the first instruction is shown at once below)
         m_LandingPending = true;
         m_LandingEndAt = 0f;
-        Say("המגן במעמד! אנסה להשתמש בו כדי להביס את הבסיליסק", landingMessageSeconds);   // stage 6f: short, at the bottom, BEFORE the big task
+        // V13: no message here: the task that follows says what to do
     }
 
     /// <summary>Called by the snake while aiming: tilts the shield so it seems to bounce the light towards where the player aims,

@@ -11,7 +11,7 @@ public class SalazarIce : SpellTarget
     public Transform shell;
     public Collider shellCollider;
     public SalazarGlow glow;
-    public string hintMessage = "הקרח הקסום קופא סביב המפתח. אולי אש תפתור את זה.";
+    public string hintMessage = "הקרח קסום. אש תמיס אותו.";
     public float meltSeconds = 2.4f;
 
     /// <summary>True from the moment the puzzle wants the player to melt it.</summary>

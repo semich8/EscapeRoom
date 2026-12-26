@@ -67,24 +67,24 @@ public class SalazarPuzzle : MonoBehaviour
     public bool announceTasks = false;
 
     [Header("Story lines (Hebrew)")]
-    public string msgEnter = "החפצים כאן מפעילים מנגנון נעילה עתיק.";
-    public string msgStart = "בתיבה הפתוחה מונח מפתח עתיק, כלוא בקרח קסום.";
-    public string msgMelted = "הקרח נמס! המפתח של סלזאר השתחרר מהקרח!";
-    public string msgKeyIn = "המפתח נכנס למקומו. גלגל הנחשים השתחרר.";
-    public string msgKeyOut = "המפתח יצא מהשקע והגלגל ננעל שוב.";
-    public string msgDone = "מנגנון היציאה העתיק של סלזאר נפתח. הדרך נפתחה!";
+    public string msgEnter = "";
+    public string msgStart = "";
+    public string msgMelted = "";
+    public string msgKeyIn = "";
+    public string msgKeyOut = "";
+    public string msgDone = "";
 
     [Header("Tasks (the HUD list)")]
-    public string taskIce = "שחררו את המפתח הקפוא.";
-    public string taskKey = "קחו את המפתח מהתיבה";
-    public string taskSocket = "הניחו את המפתח בשקע שעל המזבח";
-    public string taskWheel = "סובבו את גלגל הנחשים";
+    public string taskIce = "פתחו את השער";
+    public string taskKey = "פתחו את השער";
+    public string taskSocket = "פתחו את השער";
+    public string taskWheel = "פתחו את השער";
 
     [Header("Hints (after 30 s without progress)")]
-    public string hintIce = "נסו לכוון את השרביט אל הקרח ולהשתמש בלחש Incendio.";
-    public string hintKey = "אחזו במפתח בכפתור האחיזה שבצד הבקר.";
-    public string hintSocket = "השקע הזוהר נמצא על המזבח שליד הדלת. קרבו אליו את המפתח.";
-    public string hintWheel = "אחזו באחת הידיות של הגלגל בכפתור האחיזה וסובבו אותו. אפשר לעצור ולהמשיך.";
+    public string hintIce = "משהו קפוא בתוך התיבה. אולי אש תעזור.";
+    public string hintKey = "אחזו במפתח בלחצן האחיזה.";
+    public string hintSocket = "יש שקע במזבח שליד הדלת.";
+    public string hintWheel = "אחזו בידית של הגלגל וסובבו.";
 
     public Step CurrentStep { get { return m_Step; } }
     public bool Solved { get { return m_Step == Step.Done; } }
@@ -211,7 +211,7 @@ public class SalazarPuzzle : MonoBehaviour
         m_Hint1 = m_Hint2 = false;
         CancelHint("the step changed");          // V7: a hint (queued or already on the HUD) of the old step is removed
         m_Messages.Clear();                       // V5: a hint that was waiting for the old step must never appear in the next one
-        CompleteObjective();
+        if (s == Step.Ice || s == Step.Done) CompleteObjective();       // V13: one task for the whole room ("open the gate"), ticked once, at the end
         Debug.Log("[Salazar] step: " + s);
         switch (s)
         {
@@ -434,6 +434,7 @@ public class SalazarPuzzle : MonoBehaviour
 
     void NewObjective(string text)
     {
+        if (m_PendingText == text || (!string.IsNullOrEmpty(m_ObjId) && GameHUD.Instance != null && GameHUD.Instance.HasObjective(m_ObjId))) return;     // V13: it is already there
         m_PendingText = text;
         m_PendingAt = Time.time + 1.5f;
     }

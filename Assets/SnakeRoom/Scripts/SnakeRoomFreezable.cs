@@ -22,12 +22,12 @@ public class SnakeRoomFreezable : MonoBehaviour
     public float growSeconds = 2.4f;
     public float reach = 14f;
     [Tooltip("Message when the player first comes to the barrier. It names no spell.")]
-    public string blockedMessage = "אוי לא! תעלת מים חוסמת את המעבר!";
+    public string blockedMessage = "";
     [Tooltip("If the player has been at the barrier this long (seconds) without freezing it, the hint appears.")]
     public float hintAfterSeconds = SnakeRoomQuests.HintSeconds;
     [Tooltip("The task that appears big in the middle of the view after the message, then flies into the list (empty = none).")]
     public string taskText = "מצאו דרך לעבור את התעלה";
-    public string hintMessage = "אולי אנסה להשתמש בלחש הגלאסיוס";
+    public string hintMessage = "מים קופאים. נסו את לחש הגלאסיוס.";
     [Tooltip("Make the water move (a slow drift of its texture).")]
     public bool animateWater = true;
 
@@ -48,9 +48,9 @@ public class SnakeRoomFreezable : MonoBehaviour
     void Awake()
     {
         // the texts are decided here (a copy saved in the scene by an older menu run must not win)
-        blockedMessage = "אוי לא! תעלת מים חוסמת את המעבר!";
+        blockedMessage = "";
         taskText = "מצאו דרך לעבור את התעלה";
-        hintMessage = "אולי אנסה להשתמש בלחש הגלאסיוס";
+        hintMessage = "מים קופאים. נסו את לחש הגלאסיוס.";
         growSeconds = 2.4f;
         hintAfterSeconds = SnakeRoomQuests.HintSeconds;
         m_Ignore = water != null && water.sharedMaterial != null && water.sharedMaterial.shader != null && water.sharedMaterial.shader.name.Contains("Puddle");
@@ -212,13 +212,15 @@ public class SnakeRoomFreezable : MonoBehaviour
         m_SurfaceMat.SetVector("_Center", new Vector4(m_Hit.x, top, m_Hit.z, 0f));
         m_SurfaceMat.SetFloat("_Radius", 0f);
         m_SurfaceMat.SetFloat("_Soft", 0.55f);
+        m_SurfaceMat.SetVector("_BoxMin", new Vector4(b.min.x, b.min.z, 0f, 0f));          // V13: the banks (frost runs a little way onto the floor)
+        m_SurfaceMat.SetVector("_BoxMax", new Vector4(b.max.x, b.max.z, 0f, 0f));
         var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
         q.name = "IceSurface";
         Destroy(q.GetComponent<Collider>());
         q.transform.SetParent(transform, true);
         q.transform.position = new Vector3(m_Center.x, top + 0.004f, m_Center.z);
         q.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-        q.transform.localScale = new Vector3(m_Full.x, m_Full.z, 1f);
+        q.transform.localScale = new Vector3(m_Full.x + 0.5f, m_Full.z, 1f);
         var r = q.GetComponent<MeshRenderer>();
         r.sharedMaterial = m_SurfaceMat;
         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -256,7 +258,6 @@ public class SnakeRoomFreezable : MonoBehaviour
             m_Ice.GetComponent<Collider>().enabled = true;
             if (water != null) water.enabled = false;
             if (barrier != null) barrier.enabled = false;
-            AddSheen();
             if (m_TaskShown && GameHUD.Instance != null)
                 GameHUD.Instance.CompleteObjective(TaskId);
             Frozen?.Invoke();
@@ -273,7 +274,7 @@ public class SnakeRoomFreezable : MonoBehaviour
     static Texture2D IceTexture()
     {
         if (s_IceTex != null) return s_IceTex;
-        var file = Resources.Load<Texture2D>("IceTexture");        // Assets/SnakeRoom/Resources/IceTexture.png (made by us with code, tileable, no licence)
+        var file = Resources.Load<Texture2D>("V13_ice");        // Assets/SnakeRoom/Resources/IceTexture.png (made by us with code, tileable, no licence)
         if (file != null)
         {
             file.wrapMode = TextureWrapMode.Repeat;
@@ -345,7 +346,7 @@ public class SnakeRoomFreezable : MonoBehaviour
         q.transform.SetParent(transform, true);
         q.transform.position = new Vector3(m_Center.x, m_Center.y + m_Full.y * 0.5f + 0.009f, m_Center.z);
         q.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-        q.transform.localScale = new Vector3(m_Full.x, m_Full.z, 1f);
+        q.transform.localScale = new Vector3(m_Full.x + 0.5f, m_Full.z, 1f);
         var r = q.GetComponent<MeshRenderer>();
         r.sharedMaterial = m_SheenInstance;
         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;

@@ -31,12 +31,12 @@ public class SalazarCage : MonoBehaviour
     public float torchClearance = 1.4f;
 
     [Header("Texts (Hebrew, short)")]
-    public string msgLocked = "הספר סגור בתוך כלוב קסום. שלושה גבישי נעילה שומרים עליו.";
-    public string msgCrystal = "אחזו בגביש הירוק, טענו אותו בלחיצה על ההדק וזרקו אותו לעבר שלושת הגבישים הסגולים, אחד בכל פעם.";
-    public string msgProgress1 = "גביש נעילה אחד נוטרל. נותרו עוד שניים.";
-    public string msgProgress2 = "שני גבישים נוטרלו. נותר עוד אחד.";
-    public string msgOpen = "הכלוב נפתח! אפשר לגשת אל הספר.";
-    public string taskText = "פתחו את הכלוב של ספר הלחשים";
+    public string msgLocked = "";
+    public string msgCrystal = "הגביש מתעורר כשאוחזים בו ולוחצים על ההדק.";
+    public string msgProgress1 = "";
+    public string msgProgress2 = "";
+    public string msgOpen = "";
+    public string taskText = "פתחו את הכלוב";
     public float hintSeconds = 35f;
 
     public bool Unlocked { get; private set; }

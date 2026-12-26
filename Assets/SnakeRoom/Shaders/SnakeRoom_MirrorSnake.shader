@@ -27,6 +27,7 @@ Shader "SnakeRoom/MirrorSnake"
             }
             ZTest Always
             ZWrite Off
+            Blend SrcAlpha OneMinusSrcAlpha      // V13: a see-through reflection (it used to be a solid black shape)
             Cull Off
 
             HLSLPROGRAM
@@ -92,9 +93,15 @@ Shader "SnakeRoom/MirrorSnake"
                 float3 v = normalize(input.viewWS);
                 float rim = 1.0 - abs(dot(n, v));
                 float fade = saturate(1.0 - input.dist / max(0.01, _FadeDistance));
-                float3 colour = _Color.rgb * (0.55 + 0.9 * rim) * lerp(0.3, 1.0, fade);
+                // V13: water, not a hole in the floor: the copy is see-through, brighter where the snake turns away from us, and broken up by small ripples
+                float2 q = input.original.xz;
+                float ripple = sin(q.x * 9.0 + _Time.y * 1.7 + sin(q.y * 5.0 + _Time.y)) * sin(q.y * 11.0 - _Time.y * 1.3);
+                float scales = 1.0;
+                float3 colour = (_Color.rgb * (0.35 + 0.75 * rim) * scales + float3(0.008, 0.018, 0.014)) * lerp(0.45, 1.0, fade);
+                colour = lerp(colour, dot(colour, float3(0.3, 0.6, 0.1)) * float3(0.62, 0.95, 0.70), 0.65);      // the colour of the wet stone, not of a blue ghost
                 colour = MixFog(colour, input.fogFactor);
-                return half4(colour, 1);
+                float bright = saturate(max(_Color.r, _Color.g) * 1.6 - 0.35);                    // the gaze itself mirrors as a faint shimmer
+                return half4(colour, lerp(1.0, 0.42, bright) * saturate((0.26 + 0.36 * rim) * lerp(0.35, 1.0, fade) * (0.88 + 0.22 * ripple)));
             }
             ENDHLSL
         }

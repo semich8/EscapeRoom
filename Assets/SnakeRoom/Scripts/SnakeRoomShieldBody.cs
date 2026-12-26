@@ -114,6 +114,16 @@ public class SnakeRoomShieldBody : MonoBehaviour
         m_Body = go.transform;
         m_Body.SetPositionAndRotation(shield.transform.position, shield.transform.rotation);
 
+        // V13: the engraved shield (aged silver, serpents, emerald enamel, rivets). The mirror disc and its glow rim stay free, exactly as before.
+        var art = SnakeRoomV13Art.I;
+        if (art != null && art.M("ShieldBody") != null)
+        {
+            var b13 = art.Put(m_Body, "ShieldBody", art.T("Shield_Chamber"), art.T("Metal_Chamber"));
+            b13.transform.localScale = Vector3.one * k;
+            Debug.Log("[SnakeRoom V13] Engraved shield body (scale " + k.ToString("0.00") + ").");
+            return;
+        }
+
         // heater outline in the disc plane (x = across, z = up), convex, counter-clockwise
         var outline = new[]
         {

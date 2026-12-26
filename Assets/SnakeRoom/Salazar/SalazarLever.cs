@@ -15,7 +15,7 @@ public class SalazarLever : SalazarItem
     public float maxAngle = 75f;
     public float doneAngle = 55f;
     public float holdSeconds = 0.3f;
-    public string lockedMessage = "הידית נעולה. אולי חסר משהו בשקע שעל המזבח.";
+    public string lockedMessage = "הידית נעולה.";
 
     public bool Unlocked { get; private set; }
     public bool Done { get; private set; }

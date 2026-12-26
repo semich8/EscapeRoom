@@ -32,12 +32,12 @@ public class SalazarAbyss : MonoBehaviour
 
     [Header("Texts (Hebrew)")]
     // V8: the message "הרצפה קרסה! דחפו את הג'ויסטיק ..." was removed completely (only the explanation below is shown; the repeat hint msgHint2 is unchanged).
-    public string msgHint2 = "החזיקו את הג'ויסטיק הימני קדימה, כוונו את הקרן אל המשטח הזוהר הבא, ושחררו.";
-    public string msgBlocked = "כל עוד המים בתעלה זורמים, קסם הטלפורטציה לא יפעל.";
-    public string msgFrozen = "זרימת המים נעצרה. קסם הטלפורטציה זמין כעת!";
-    public string msgExplain = "אבני המעבר הקסומות מאפשרות להשתגר מאבן לאבן.";
-    public string msgFall = "נפלתם! חזרתם למשטח הבטוח האחרון.";
-    public string taskText = "חצו את התהום בעזרת טלפורט";
+    public string msgHint2 = "ג'ויסטיק ימני קדימה, כוונו אל אבן זוהרת ושחררו.";
+    public string msgBlocked = "המים הזורמים חוסמים את קסם הטלפורטציה.";
+    public string msgFrozen = "";
+    public string msgExplain = "אבני המעבר מאפשרות להשתגר מאבן לאבן.";
+    public string msgFall = "";
+    public string taskText = "מצאו דרך לחצות את התהום";
     public float hint2Seconds = 25f;
 
     public bool Crossed { get; private set; }

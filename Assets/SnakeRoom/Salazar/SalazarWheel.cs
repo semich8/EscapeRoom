@@ -20,7 +20,7 @@ public class SalazarWheel : SalazarItem
     public SalazarGlow[] handleGlows;
     public float doneAngle = 120f;
     public float maxAngle = 135f;
-    public string lockedMessage = "הגלגל נעול. נראה שחסר מפתח בשקע שליד המזבח.";
+    public string lockedMessage = "הגלגל נעול.";
 
     public bool Unlocked { get; private set; }
     public bool Done { get; private set; }

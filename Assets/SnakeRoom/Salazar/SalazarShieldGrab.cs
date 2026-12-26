@@ -27,16 +27,16 @@ public class SalazarShieldGrab : MonoBehaviour
     [Tooltip("V9.3: plain materials of the handle (made by Install All): old bronze, dark gold, muted emerald green.")]
     public Material handleBronze, handleGold, handleGreen;
     public XRSocketInteractor socket;
-    public string msgGrip = "אחזו במגן בלחצן האחיזה והניחו אותו על המעמד המואר.";
-    public string msgAimGrip = "אחזו בידית המגן בלחצן האחיזה והזיזו את היד כדי לכוון את האור אל עיני הבסיליסק.";
-    public string hintShieldVr = "הרימו את המגן בלחש לביוסה, אחזו בו בלחצן האחיזה והניחו אותו על המעמד המואר";
-    public string hintAimVr = "אחזו בידית המגן בלחצן האחיזה והזיזו את היד כדי לכוון אותו";
+    public string msgGrip = "אחזו במגן בלחצן האחיזה.";
+    public string msgAimGrip = "אחזו בידית המגן בלחצן האחיזה.";
+    public string hintShieldVr = "המגן יכול לרחף. נסו לביוסה.";
+    public string hintAimVr = "אחזו בידית והטו את המגן.";
     public float hintAfterSeconds = 4.5f;
 
     int m_Holders;
     SnakeRoomQuests m_Quests;
     string m_OrigHintShield;
-    public string hintCarried = "אחזו במגן והניחו אותו על המעמד המואר.";
+    public string hintCarried = "הניחו את המגן על המעמד.";
     bool m_Locked, m_SawPlaced, m_SimVr, m_TextsSet, m_AimHinted;
     bool m_PlacedMode;
     float m_PlacedAt = -1f;
@@ -248,6 +248,8 @@ public class SalazarShieldGrab : MonoBehaviour
 
     /// <summary>V9.3: the visible handle is made HERE at run time as an elegant old-bronze grip with a dark-gold wrap, fine green rings and small green stones, on two little brackets.
     /// It is a child of the bar object (scale 1). Looks only: the bar's collider, place and Grip logic are unchanged.</summary>
+    Transform m_Arms;      // V13: the two arms between the handle and the stand
+
     void EnsureBarVisual()
     {
         if (gripBar == null) return;
@@ -255,6 +257,17 @@ public class SalazarShieldGrab : MonoBehaviour
         if (old != null) { m_BarVisual = old.gameObject; return; }
         m_BarVisual = new GameObject("BarVisual");
         m_BarVisual.transform.SetParent(gripBar, false);
+        var art = SnakeRoomV13Art.I;
+        if (art != null && art.M("Grip") != null)
+        {
+            // V13: a real handle: leather-wrapped bronze grip between two serpent heads, on two arms that reach back to the stand (stretched to fit in PlaceBar)
+            art.Put(m_BarVisual.transform, "Grip", art.T("Metal_Chamber"));
+            var arms = art.Put(m_BarVisual.transform, "GripArms", art.T("Metal_Chamber"));
+            m_Arms = arms != null ? arms.transform : null;
+            var bc13 = gripBar.GetComponent<BoxCollider>();
+            if (bc13 != null) bc13.size = new Vector3(0.62f, 0.20f, 0.20f);
+            return;
+        }
         Material bronze = handleBronze != null ? handleBronze : Plain(new Color(0.36f, 0.22f, 0.10f));
         Material gold = handleGold != null ? handleGold : Plain(new Color(0.62f, 0.45f, 0.16f));
         Material green = handleGreen != null ? handleGreen : Plain(new Color(0.05f, 0.34f, 0.19f));
@@ -335,7 +348,28 @@ public class SalazarShieldGrab : MonoBehaviour
         gripBar.position = pos;
         gripBar.rotation = Quaternion.LookRotation(toPlayer, Vector3.up);                 // local x = horizontal, across the line of sight
         gripBar.localScale = Vector3.one;
+        if (m_Arms != null)
+        {
+            // V13: the handle belongs to the stand: its arms run back (local -z) and down to the stand's socket collar
+            Transform stand = shield.placePoint.root != null ? FindStand() : null;
+            Vector3 foot = stand != null ? new Vector3(stand.position.x, stand.position.y + 0.47f, stand.position.z) : shield.placePoint.position - Vector3.up * 0.9f;
+            // comfortable: chest height, just outside the space the shield sweeps
+            pos = foot + toPlayer * Mathf.Min(reach, GripReach); pos.y = foot.y + 0.68f;
+            gripBar.position = pos;
+            Vector3 l = gripBar.InverseTransformPoint(foot);
+            m_Arms.localScale = new Vector3(1f, Mathf.Max(0.05f, -l.y), Mathf.Max(0.2f, -l.z - 0.40f));
+        }
         DumpBar("placed");
+    }
+
+    const float GripReach = 0.86f;
+    Transform m_Stand;
+    Transform FindStand()
+    {
+        if (m_Stand == null)
+            foreach (var t in Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                if (t.name == "ShieldPedestal") { m_Stand = t; break; }
+        return m_Stand;
     }
 
     /// <summary>Everything about the bar that can explain "I cannot see it".</summary>

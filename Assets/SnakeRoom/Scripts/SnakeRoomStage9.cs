@@ -549,6 +549,14 @@ public class SnakeRoomStage9 : MonoBehaviour
         holder.localPosition = Vector3.zero;
         m_BowlRoot = holder;
 
+        var art = SnakeRoomV13Art.I;
+        if (art != null && art.M("Brazier") != null)
+        {
+            art.Put(holder, "Brazier", art.T("Metal_Chamber"));
+            var coals = bowl.transform.Find("Flame/Coals");
+            Debug.Log("[SnakeRoom V13] Bronze serpent brazier" + (coals != null ? "." : " (no coals found)."));
+            return;
+        }
         var stone = MakeSurface(src, new Color(0.10f, 0.09f, 0.13f), new Color(0.012f, 0.01f, 0.02f));
         var gold = MakeSurface(src, new Color(0.95f, 0.68f, 0.22f), new Color(0.07f, 0.045f, 0.0f));
         var bronze = MakeSurface(src, new Color(0.45f, 0.27f, 0.12f), new Color(0.03f, 0.015f, 0f));
@@ -673,6 +681,18 @@ public class SnakeRoomStage9 : MonoBehaviour
         m_PedRunes = MakeSurface(src, new Color(0.45f, 0.82f, 1f), new Color(0.2f, 0.25f, 0.3f));
         m_PedFloor = MakeSurface(src, new Color(0.45f, 0.82f, 1f), new Color(0.2f, 0.25f, 0.3f));
 
+        var art = SnakeRoomV13Art.I;
+        bool v13 = art != null && art.M("StandStone") != null;
+        if (v13)
+        {
+            // V13: an old altar for the shield: stepped octagonal stone, bronze serpents, a socket ring that glows when it is time to bring the shield
+            art.Put(holder, "StandStone", art.T("Stone_Chamber"));
+            art.Put(holder, "StandMetal", art.T("Metal_Chamber"));
+            art.Put(holder, "StandGlow", m_PedRunes);
+            art.Put(holder, "StandFloorGlow", m_PedFloor);
+        }
+        else
+        {
         Primitive(holder, "Step1", PrimitiveType.Cube, stone, new Vector3(0f, 0.07f, 0f), new Vector3(1.5f, 0.14f, 1.5f));
         Primitive(holder, "Step2", PrimitiveType.Cube, stone, new Vector3(0f, 0.21f, 0f), new Vector3(1.1f, 0.14f, 1.1f));
         Primitive(holder, "Column", PrimitiveType.Cube, stone, new Vector3(0f, 0.66f, 0f), new Vector3(0.62f, 0.76f, 0.62f));
@@ -689,6 +709,7 @@ public class SnakeRoomStage9 : MonoBehaviour
         // a ring on the floor
         Piece(holder, "FloorRing", Torus(0.98f, 0.02f, 40, 6), m_PedFloor, new Vector3(0f, 0.02f, 0f));
 
+        }
         // the big ring behind the shield (it sits on the shield's landing spot, so it always matches the shield's direction)
         Transform landing = m_Shield != null ? m_Shield.placePoint : null;
         if (landing != null)
@@ -698,8 +719,9 @@ public class SnakeRoomStage9 : MonoBehaviour
             ring.SetParent(landing, false);
             ring.localPosition = new Vector3(0f, -0.14f, 0f);
             ring.localRotation = Quaternion.identity;
-            Piece(ring, "RingSteel", Torus(0.88f, 0.04f, 44, 8), steel, Vector3.zero);
-            Piece(ring, "RingGlow", Torus(0.79f, 0.014f, 44, 5), m_PedRunes, new Vector3(0f, 0.01f, 0f));
+            if (v13) art.Put(ring, "StandCradle", art.T("Metal_Chamber"));
+            else Piece(ring, "RingSteel", Torus(0.88f, 0.04f, 44, 8), steel, Vector3.zero);
+            if (!v13) Piece(ring, "RingGlow", Torus(0.79f, 0.014f, 44, 5), m_PedRunes, new Vector3(0f, 0.01f, 0f));
         }
 
         // stage 10: the new stand is solid for the snake's checks (its head and the line of sight to the bowl): before, only the thin old column had a collider,
@@ -769,15 +791,15 @@ public class SnakeRoomStage9 : MonoBehaviour
     {
         var quests = GetComponentInChildren<SnakeRoomQuests>(true);
         if (quests != null)
-            quests.stepShield = shieldTaskLine;
+            quests.stepShield = "";        // V13: no extra task line; the glowing stand shows where the shield goes
         if (m_Room.shield != null)
-            m_Room.shield.liftedMessage = shieldLiftedLine;
+            m_Room.shield.liftedMessage = "";
         var s7 = GetComponent<SnakeRoomStage7>();
         if (s7 != null)
             s7.taskShield = shieldTaskLine;
         var s8 = GetComponent<SnakeRoomStage8>();
         if (s8 != null)
-            s8.shieldLiftedLine = shieldLiftedLine;
+            s8.shieldLiftedLine = "";
     }
 
     // ---------------------------------------------------------------- 4. horror: creeping mist

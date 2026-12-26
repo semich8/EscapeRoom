@@ -1,0 +1,56 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: V13_Water
+  m_Shader: {fileID: 4800000, guid: 2a7cf39b692f2794eb2f18ac9537a82f, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 2800000, guid: 5da0fd3233345e34aa20fca450ea90cb, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _BedMap:
+        m_Texture: {fileID: 2800000, guid: f3899adc616d46f4897ad979f0227a62, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _EnvCube:
+        m_Texture: {fileID: 8900000, guid: dde6627b9f28d1944abc88b1002669d7, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _VolCol:
+        m_Texture: {fileID: 11700000, guid: 8555405d96963ff47ba3a67a6560b7c2, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _VolDir:
+        m_Texture: {fileID: 11700000, guid: 4ab978f8163e22e41ad6ba156d067ac7, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _Depth: 0.5
+    m_Colors:
+    - _BaseColor: {r: 0.012, g: 0.06, b: 0.066, a: 1}
+    - _BoxMax: {r: 19, g: 6.5, b: 0, a: 0}
+    - _BoxMin: {r: 17.400002, g: 1.4999998, b: 0, a: 0}
+    - _VolInv: {r: 0.048543688, g: 0.14285715, b: 0.1851852, a: 0}
+    - _VolMin: {r: 8, g: -100.4, b: 1.3, a: 0}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

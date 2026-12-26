@@ -224,7 +224,7 @@ public class SnakeRoomStage14 : MonoBehaviour
                 for (int i = 0; i < old.Length; i++)
                 {
                     var o = old[i];
-                    if (o == null || o.shader == sh || (o.shader != null && o.shader.name.Contains("Particles")))
+                    if (o == null || o.shader == sh || o.name.StartsWith("V13_") || (o.shader != null && o.shader.name.Contains("Particles")))
                     { neu[i] = o; continue; }
                     // see-through parts (the dark glow behind the open book, halos, sparkles) must stay as they were: the replacement is opaque
                     if (o.renderQueue >= 2450 || o.GetTag("RenderType", false, "Opaque") != "Opaque" || (o.HasProperty("_Surface") && o.GetFloat("_Surface") > 0.5f))

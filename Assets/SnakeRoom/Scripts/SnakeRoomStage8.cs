@@ -34,7 +34,7 @@ public class SnakeRoomStage8 : MonoBehaviour
     [Header("3. Layout (room coordinates: X to the right, Z towards the statue; the start is at X 0, Z -6.5)")]
     public bool moveProps = true;
     [Tooltip("New place of the fire bowl (it was at 3, -5). In front of the statue, far from the start and from the shield.")]
-    public Vector2 bowlSpot = new Vector2(-1.6f, 3.4f);
+    public Vector2 bowlSpot = new Vector2(-3.0f, 0.9f);
     [Tooltip("New place of the pedestal. Stage 10: front right (3.2, -4.3), far from the shield (about 10.5 m), so the walk with the shield is a real walk. It is clear of the pillars (2.3 m), the tail's route (3 m), the line from the start to the snake, and the beam line from the pedestal to the snake passes 2.5 m from the fire bowl, so the bowl never hides the beam.")]
     public Vector2 pedestalSpot = new Vector2(3.2f, -4.3f);
     [Tooltip("The pedestal's landing spot is turned a little so that the shield faces the snake's final place from there (only if it is a small turn).")]
@@ -50,7 +50,7 @@ public class SnakeRoomStage8 : MonoBehaviour
     public bool limitShieldCarry = true;
     [Tooltip("The shield hangs at least / at most this far in front of the wand (metres). At most about 3: the player has to walk with it to the pedestal.")]
     public Vector2 shieldHoldRange = new Vector2(1.3f, 3.2f);
-    public string shieldLiftedLine = "המגן באוויר! הוא נשאר קרוב אליכם. לכו איתו אל המעמד הכחול הזוהר";
+    public string shieldLiftedLine = "";          // V13: removed (the glowing stand is the guidance)
 
     [Header("6. Hints")]
     [Tooltip("The guide sparks only show after this many seconds without progress in the current task (the clock starts again with every new task).")]

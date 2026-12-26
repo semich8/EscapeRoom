@@ -20,6 +20,7 @@ public static class SnakeRoomUtil
     /// </summary>
     public static void Say(string text, float seconds)
     {
+        if (string.IsNullOrEmpty(text)) return;            // V13: a line that was switched off
         if (GameHUD.Instance != null)
             GameHUD.Instance.ShowMessage(FixEnglishInHebrew(text), seconds);
     }

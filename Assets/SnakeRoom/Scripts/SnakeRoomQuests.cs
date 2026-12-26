@@ -34,14 +34,14 @@ public class SnakeRoomQuests : MonoBehaviour
     public FireBowl fireBowl;
 
     [Header("Story lines (Hebrew) - unchanged from 6d")]
-    public string msgEnter = "חשוך פה... טוב שלמדנו לחש שיפתור את הבעיה!";
-    public string msgSnake = "בסיליסק?! חייבים להסיח את דעתו! אולי נוכל להדליק את קערת האש...";
-    public string msgFire = "זה עבד! כדאי למהר לפני שהאש תכבה.";
+    public string msgEnter = "חשוך פה...";
+    public string msgSnake = "בסיליסק! אסור להביט בעיניו.";
+    public string msgFire = "הלהבות מסיחות את דעתו.";
     public string msgGreen = "המגן מוקף בלהבות!";
     public string msgLevi = "כנראה שצריך להעביר את המגן אל המעמד!";
     public string msgStone = "הצלחנו! נראה שספר לחשים הופיע ליד שער היציאה.";
-    public string msgLearned = "למדתם לחש חדש: גלאסיוס!";
-    public string msgExit = "השער נפתח. צאו דרך השער הפתוח.";
+    public string msgLearned = "למדתם לחש חדש: גלאסיוס";
+    public string msgExit = "";
 
     [Header("The tasks (what the player is told to do)")]
     public string stepLumos = "האירו את החדר";
@@ -59,13 +59,13 @@ public class SnakeRoomQuests : MonoBehaviour
     public const float HintSeconds = 30f;
     [Tooltip("If the player has not done the task after this many seconds, the hint for it is shown once at the bottom.")]
     public float hintAfterSeconds = HintSeconds;
-    public string hintLumos = "אולי אנסה להשתמש בלחש הלומוס";
-    public string hintFire = "אולי אנסה להשתמש בלחש האינסנדיו";
-    public string hintFlames = "אולי אשתמש בלחש האגואמנטי";
-    public string hintShield = "אנסה להשתמש בלחש הלביוסה כדי להרים את המגן אל המעמד";
-    public string hintAim = "אולי אשתמש בלחש הלביוסה כדי לכוון את המגן";
+    public string hintLumos = "השרביט יכול להאיר. נסו את לחש הלומוס.";
+    public string hintFire = "אש מושכת את תשומת ליבו. נסו אינסנדיו על קערת האש.";
+    public string hintFlames = "מים יכבו את הלהבות הירוקות. נסו אגואמנטי.";
+    public string hintShield = "המגן יכול לרחף. נסו לביוסה.";
+    public string hintAim = "המגן מחזיר את מבטו של הבסיליסק.";
     [Tooltip("Shown a second time, this many seconds after the first aim hint, if the snake is still not stone.")]
-    public string hintAim2 = "כוונו את המגן לעיני הבסיליסק";
+    public string hintAim2 = "הטו את המגן עד שהקרן תפגע בעיניו.";
     public float aim2AfterSeconds = HintSeconds;
 
     [Header("Timing")]
@@ -177,6 +177,9 @@ public class SnakeRoomQuests : MonoBehaviour
             return;
         hintAfterSeconds = HintSeconds;       // a scene may hold an old value (60)
         aim2AfterSeconds = HintSeconds;
+        // V13: short lines; nothing is said twice and no line gives the answer away
+        msgEnter = "חשוך פה..."; msgSnake = "בסיליסק! אסור להביט בעיניו."; msgFire = "הלהבות מסיחות את דעתו."; msgLearned = "למדתם לחש חדש: גלאסיוס"; msgExit = ""; hintLumos = "השרביט יכול להאיר. נסו את לחש הלומוס."; hintFire = "אש מושכת את תשומת ליבו. נסו אינסנדיו על קערת האש."; hintFlames = "מים יכבו את הלהבות הירוקות. נסו אגואמנטי."; hintShield = "המגן יכול לרחף. נסו לביוסה."; hintAim = "המגן מחזיר את מבטו של הבסיליסק."; hintAim2 = "הטו את המגן עד שהקרן תפגע בעיניו.";
+        announceTasks = false;                 // the task stands in the list; it is not also announced in the middle of the view
         stepLumos = "האירו את החדר";
         stepFlames = "כבו את הלהבות";
         stepShield = "העבירו את המגן";
@@ -446,7 +449,27 @@ public class SnakeRoomQuests : MonoBehaviour
             }
         }
 
+        SilentHints(inside && !dead && awake && !stone && !ending, bowlDone, flamesOut, placed);
         FlushMessages();
+    }
+
+    float m_FlamesWait, m_ShieldWait;
+    bool m_FlamesHinted, m_ShieldHinted;
+
+    /// <summary>V13: putting out the green flames and moving the shield have no task line of their own. A player who is stuck gets one soft hint; it is dropped as soon as the step is done.</summary>
+    void SilentHints(bool active, bool bowlDone, bool flamesOut, bool placed)
+    {
+        if (!active || !bowlDone) { m_FlamesWait = m_ShieldWait = 0f; m_FlamesHinted = m_ShieldHinted = false; return; }
+        if (!flamesOut)
+        {
+            m_FlamesWait += Time.deltaTime;
+            if (!m_FlamesHinted && m_FlamesWait >= hintAfterSeconds) { m_FlamesHinted = true; Say(hintFlames, () => room.flames != null && !room.flames.Extinguished && !room.IsDead); }
+        }
+        else if (!placed)
+        {
+            m_ShieldWait += Time.deltaTime;
+            if (!m_ShieldHinted && m_ShieldWait >= hintAfterSeconds) { m_ShieldHinted = true; Say(hintShield, () => room.shield != null && !room.shield.IsPlaced && !room.shield.IsCarried && !room.IsDead); }
+        }
     }
 
     bool CanShowNow(GameHUD hud, int i)
@@ -503,7 +526,7 @@ public class SnakeRoomQuests : MonoBehaviour
 
     // ---------------------------------------------------------------- messages
 
-    void Say(string text, System.Func<bool> stillTrue = null) => m_Pending.Enqueue(new Line { text = text, valid = stillTrue });
+    void Say(string text, System.Func<bool> stillTrue = null) { if (!string.IsNullOrEmpty(text)) m_Pending.Enqueue(new Line { text = text, valid = stillTrue }); }
 
     /// <summary>Shows queued lines one at a time, never while the player is in danger / petrifying / the screen is going grey.
     /// A line whose condition is no longer true when its turn comes is dropped silently (it would be wrong to say it now).</summary>

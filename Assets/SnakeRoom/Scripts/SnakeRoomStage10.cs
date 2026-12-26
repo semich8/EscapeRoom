@@ -274,6 +274,7 @@ public class SnakeRoomStage10 : MonoBehaviour
 
     void BuildBones(Material src)
     {
+        if (SnakeRoomV13Art.I != null) return;          // V13: the ball-and-stick skulls and bones are gone
         var bone = Surface(src, new Color(0.72f, 0.67f, 0.54f), new Color(0.012f, 0.011f, 0.008f));
         var dark = Surface(src, new Color(0.02f, 0.02f, 0.02f), Color.black);
         var holder = new GameObject("Stage10_Bones");
