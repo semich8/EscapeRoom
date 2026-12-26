@@ -92,29 +92,39 @@ public static partial class SalazarInstaller
         if (rb == null) rb = shield.gameObject.AddComponent<Rigidbody>();
         rb.isKinematic = true;
         rb.useGravity = false;
-        // the handle (V5): a short U-shaped grip in dark bronze (two posts and a cross bar, with real thickness), lying across the shield's face inside its outline.
-        // It does not glow. A small component keeps its size constant whatever the shield's scale is.
-        RemoveNamed(scene, "SalazarShieldHandle");
-        var handleGo = new GameObject("SalazarShieldHandle");
-        handleGo.transform.SetParent(shield.transform, false);
-        // V7: the U handle (a "suitcase handle") is built here only as a shape, in its own frame: +x = away from the shield's rim, +y = the shield's face normal, +z = along the rim.
-        // SalazarShieldGrab.PlaceHandle puts it on the TRUE outer rim at run time (right narrow side as the player sees the placed shield), from the shield's real
-        // mesh bounds, rotation and scale: no local axis is assumed to be "the right side". 20 cm long, 7.8 cm clear gap to the rim, 3.4 cm thick, dark bronze, no glow.
-        handleGo.transform.position = shield.transform.position;
-        handleGo.transform.rotation = shield.transform.rotation;
-        handleGo.AddComponent<SalazarCounterScale>();                                         // net scale 1 (world metres) even if the shield is scaled
-        var hBronze = MakeSolid("Shield_HandleBronze", new Color(0.55f, 0.38f, 0.14f));
-        const float reach = 0.095f, halfLen = 0.10f, th = 0.034f;
-        foreach (float sz in new[] { -1f, 1f })
-        {
-            Prim(PrimitiveType.Cylinder, "Post", handleGo.transform, new Vector3(reach * 0.5f, 0f, sz * halfLen), new Vector3(th, reach * 0.5f, th), hBronze, false, new Vector3(0f, 0f, 90f));
-            Prim(PrimitiveType.Sphere, "Corner", handleGo.transform, new Vector3(reach, 0f, sz * halfLen), Vector3.one * th * 1.15f, hBronze, false, null);
-        }
-        Prim(PrimitiveType.Cylinder, "CrossBar", handleGo.transform, new Vector3(reach, 0f, 0f), new Vector3(th, halfLen, th), hBronze, false, new Vector3(90f, 0f, 0f));
-        Prim(PrimitiveType.Cube, "RimPlate", handleGo.transform, new Vector3(0.012f, 0f, 0f), new Vector3(0.024f, th * 1.1f, halfLen * 2f + th), hBronze, false, null);    // a small mounting plate on the rim
-        var hc = handleGo.AddComponent<BoxCollider>();                                        // the collider covers exactly the U (and a little around it)
-        hc.center = new Vector3(reach * 0.5f + 0.01f, 0f, 0f);
-        hc.size = new Vector3(reach + 0.06f, 0.09f, halfLen * 2f + 0.07f);
+        // V9 ROOT CAUSE of the invisible handle: it was a CHILD of the shield, and the shield has a non-uniform scale (0.9 / 0.04 / 0.9) AND is rotated 90 degrees.
+        // A counter-scale on a child that has its own rotation cannot cancel that scale (the child is sheared / squashed to almost nothing), so the bronze U was there but flat and invisible. (Second cause: the helper class SalazarCounterScale lived inside SalazarShieldGrab.cs; Unity can only keep a component in a saved scene when its class has its own file of the same name, so after saving it became a \"missing script\" and did nothing.)
+        // The new GRIP BAR is NOT a child of the shield: it is a child of the shield's alcove (scale 1, no rotation), a plain horizontal bar standing in front of the pedestal's top plate,
+        // in the same cool cyan-white as the plate, with a soft pulse while it waits for a hand. SalazarShieldGrab puts it in place when the shield lands.
+        RemoveNamed(scene, "SalazarShieldHandle");           // the old experimental handle
+        RemoveNamed(scene, "SalazarShieldGripBar");
+        var gripGo = new GameObject("SalazarShieldGripBar");
+        Transform barParent = shield.transform.parent != null ? shield.transform.parent : shield.transform;
+        gripGo.transform.SetParent(barParent, false);
+        gripGo.transform.position = shield.placePoint.position + Vector3.up * -0.22f;
+        gripGo.transform.rotation = Quaternion.identity;
+        var barMat = MakeSolid("Shield_GripBarCyan", new Color(0.55f, 0.9f, 1f));
+        if (barMat.HasProperty("_SelfLight")) barMat.SetColor("_SelfLight", new Color(0.45f, 0.85f, 1f));
+        if (barMat.HasProperty("_EmissionColor")) { barMat.EnableKeyword("_EMISSION"); barMat.SetColor("_EmissionColor", new Color(0.35f, 0.8f, 1f) * 1.4f); }
+        const float barHalf = 0.20f, barTh = 0.045f;
+        Prim(PrimitiveType.Cylinder, "Bar", gripGo.transform, Vector3.zero, new Vector3(barTh, barHalf, barTh), barMat, false, new Vector3(0f, 0f, 90f));      // lies along local x
+        foreach (float sx in new[] { -1f, 1f })
+            Prim(PrimitiveType.Sphere, "End", gripGo.transform, new Vector3(sx * barHalf, 0f, 0f), Vector3.one * barTh * 1.35f, barMat, false, null);
+        var gripCol = gripGo.AddComponent<BoxCollider>();                                     // a forgiving grab area around the bar
+        gripCol.size = new Vector3(barHalf * 2f + 0.12f, 0.16f, 0.16f);
+        var gripRb = gripGo.AddComponent<Rigidbody>();
+        gripRb.isKinematic = true;
+        gripRb.useGravity = false;
+        var gripGrab = gripGo.AddComponent<XRGrabInteractable>();
+        gripGrab.movementType = XRBaseInteractable.MovementType.Instantaneous;
+        gripGrab.interactionLayers = 1 << 0;                                                 // the hands' normal layer (the bar is never carried into a socket)
+        gripGrab.throwOnDetach = false;
+        gripGrab.trackPosition = false;                                                      // the bar never moves: it is only held; the snake's light logic turns the shield
+        gripGrab.trackRotation = false;
+        gripGrab.useDynamicAttach = false;
+        gripGrab.retainTransformParent = true;
+        gripGo.AddComponent<SalazarGripPulse>();
+        gripGo.SetActive(false);                                                              // shown by SalazarShieldGrab once the shield stands on the pedestal
         var grab = shield.gameObject.AddComponent<XRGrabInteractable>();
         grab.movementType = XRBaseInteractable.MovementType.Instantaneous;
         grab.interactionLayers = grabMask;
@@ -127,6 +137,8 @@ public static partial class SalazarInstaller
         sg.shield = shield;
         sg.grab = grab;
         sg.socket = socket;
+        sg.aimGrab = gripGrab;
+        sg.gripBar = gripGo.transform;
         Debug.Log(Tag + " SHIELD: socket \"" + ShieldSocketName + "\" at the pedestal (layer \"" + ShieldLayerName + "\" = " + layer + "), grab on the shield (off until Leviosa lifts it).");
     }
 
@@ -138,7 +150,9 @@ public static partial class SalazarInstaller
         int layer = LayerIndexOf(ShieldLayerName);
         if (layer < 1) { Debug.LogError("[Salazar] VERIFY SHIELD: the interaction layer \"" + ShieldLayerName + "\" does not exist."); problems++; }
         if (sg.shield == null || sg.shield.placePoint == null) { Debug.LogError("[Salazar] VERIFY SHIELD: ShieldTarget or its placePoint missing."); problems++; }
-        if (sg.transform.Find("SalazarShieldHandle") == null) { Debug.LogError("[Salazar] VERIFY SHIELD: the handle (grip bar with collider) is missing: the placed shield could not be aimed by hand."); problems++; }
+        if (sg.gripBar == null || sg.aimGrab == null || sg.gripBar.GetComponent<Collider>() == null) { Debug.LogError("[Salazar] VERIFY SHIELD: the grip bar (with a collider and its own XRGrabInteractable) is missing: the placed shield could not be aimed by hand."); problems++; }
+        else if (sg.gripBar.IsChildOf(sg.shield.transform)) { Debug.LogError("[Salazar] VERIFY SHIELD: the grip bar is a child of the (non-uniformly scaled) shield: it would be squashed. It must be a child of the alcove."); problems++; }
+        if (sg.transform.Find("SalazarShieldHandle") != null) { Debug.LogError("[Salazar] VERIFY SHIELD: the old experimental handle is still there."); problems++; }
         if (sg.grab == null || sg.socket == null) { Debug.LogError("[Salazar] VERIFY SHIELD: grab or socket missing."); problems++; }
         else
         {

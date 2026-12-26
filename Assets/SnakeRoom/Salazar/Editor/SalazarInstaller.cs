@@ -26,7 +26,7 @@ public static partial class SalazarInstaller
     const string LayerName = "SalazarKey";
     const string LayerAsset = "Assets/XRI/Settings/Resources/InteractionLayerSettings.asset";
     const float WheelX = 32.3f, WheelZ = 1.9f;
-    const string Tag = "[FINAL POLISH INSTALL V8]";
+    const string Tag = "[FINAL POLISH INSTALL V9]";
     const string CorMat = "Assets/SnakeRoom/Materials/Stage16/";   // the corridor's own materials
 
     static readonly Color Green = new Color(0.36f, 0.82f, 0.52f, 1f);     // soft Slytherin green (not neon)
@@ -48,7 +48,7 @@ public static partial class SalazarInstaller
         }
         if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
 
-        Debug.Log(Tag + " Rebuilding the Opening and Intro scenes (V8)...");
+        Debug.Log(Tag + " Rebuilding the Opening and Intro scenes (V9)...");
         RebuildFlowScenes();                      // generated scenes: rebuilt from scratch, so no duplicates. Afterwards the Basilisk scene is opened below.
         Debug.Log(Tag + " Building the Salazar puzzle...");
         int layer = EnsureLayer();
@@ -249,6 +249,20 @@ public static partial class SalazarInstaller
         // two gears above the wheel, linked to it (they turn with it, in opposite directions)
         var gearA = MakeGear(mt, "GearA", new Vector3(-0.55f, wy + 0.95f, -0.03f), 0.26f, 10, darkBronzeMat, goldMat);
         var gearB = MakeGear(mt, "GearB", new Vector3(0.05f, wy + 1.02f, -0.03f), 0.2f, 8, darkBronzeMat, goldMat);
+        // V9: CONTRAST. A near-black metal frame round the wheel and the gears, so the gold / bronze / green of the wheel stands out from the wall behind it.
+        //     (children of the mount, not of the wheel: they never turn, have no colliders and do not touch the wheel's physics.)
+        var blackMetal = MakeSolid("Wheel_BlackMetal", new Color(0.04f, 0.04f, 0.05f));
+        Prim(PrimitiveType.Cylinder, "WheelDarkBacking", mt, new Vector3(0f, wy, -0.10f), new Vector3(1.86f, 0.012f, 1.86f), blackMetal, false, new Vector3(90f, 0f, 0f));
+        const int frameSeg = 32;
+        for (int i = 0; i < frameSeg; i++)
+        {
+            float fa = i * 360f / frameSeg;
+            float fr = fa * Mathf.Deg2Rad;
+            Vector3 fp = new Vector3(0.83f * Mathf.Cos(fr), wy + 0.83f * Mathf.Sin(fr), -0.055f);
+            Prim(PrimitiveType.Cube, "WheelFrame" + i, mt, fp, new Vector3(2f * Mathf.PI * 0.83f / frameSeg * 1.12f, 0.075f, 0.085f), blackMetal, false, new Vector3(0f, 0f, fa + 90f));
+        }
+        Prim(PrimitiveType.Cylinder, "GearBackA", mt, new Vector3(-0.55f, wy + 0.95f, -0.07f), new Vector3(0.26f * 2f * 1.4f, 0.012f, 0.26f * 2f * 1.4f), blackMetal, false, new Vector3(90f, 0f, 0f));
+        Prim(PrimitiveType.Cylinder, "GearBackB", mt, new Vector3(0.05f, wy + 1.02f, -0.07f), new Vector3(0.2f * 2f * 1.45f, 0.012f, 0.2f * 2f * 1.45f), blackMetal, false, new Vector3(90f, 0f, 0f));
         // V7 had a big soft halo here ("WheelAura", a 2.3 m glow disc that always turned towards the player's eyes, 10 cm behind the wheel). V8 ROOT CAUSE of the green body seen from the side:
         // a camera-facing disc is never parallel to the wheel, so seen from the side it cut straight THROUGH the wheel's body and (additive) painted a green band over it.
         // It is gone. The light now comes only from the eight emerald glows (small flat discs that lie in the wheel's own plane, in front of each gem: edge-on and invisible from the side)
@@ -286,7 +300,8 @@ public static partial class SalazarInstaller
             Prim(PrimitiveType.Cylinder, "HandleStemA" + i, wh, new Vector3(hp.x, hp.y, 0.06f) - new Vector3(-Mathf.Sin(th), Mathf.Cos(th), 0f) * 0.06f, new Vector3(0.026f, 0.03f, 0.026f), brassMat, false, new Vector3(90f, 0f, 0f));
             Prim(PrimitiveType.Cylinder, "HandleStemB" + i, wh, new Vector3(hp.x, hp.y, 0.06f) + new Vector3(-Mathf.Sin(th), Mathf.Cos(th), 0f) * 0.06f, new Vector3(0.026f, 0.03f, 0.026f), brassMat, false, new Vector3(90f, 0f, 0f));
             // the bar lies along the rim (tangent): a cylinder's axis is Y, so it is turned to point along the tangent
-            var bar = Prim(PrimitiveType.Cylinder, "Handle" + i, wh, hp, new Vector3(0.045f, 0.085f, 0.045f), goldMat, true, new Vector3(0f, 0f, deg));
+            Prim(PrimitiveType.Cylinder, "HandleSeat" + i, wh, new Vector3(hp.x, hp.y, 0.045f), new Vector3(0.16f, 0.01f, 0.16f), blackMetal, false, new Vector3(90f, 0f, 0f));     // V9: a dark seat under each grip bar, so the gold bar stands out
+            var bar = Prim(PrimitiveType.Cylinder, "Handle" + i, wh, hp, new Vector3(0.055f, 0.1f, 0.055f), goldMat, true, new Vector3(0f, 0f, deg));
             var cap = bar.GetComponent<CapsuleCollider>();
             if (cap != null) { cap.radius = 1.1f; cap.height = 2.4f; }   // a forgiving grab area (in the bar's own scale)
             handleGlows[i] = AddGlow(wh, "HandleGlow" + i, hp + new Vector3(0f, 0f, 0.02f), 0.2f, false, true, glowMat, new Color(0.35f, 1f, 0.6f, 1f), 0f, 0f);
@@ -360,7 +375,7 @@ public static partial class SalazarInstaller
     }
 
     [MenuItem("Tools/Basilisk/Final Polish/Show installer version")]
-    public static void ShowVersion() { Debug.Log(Tag + " This is the V8 installer (cage around the real book, shield by hand, abyss, key slot, wheel, snakes, window, audio, music slots, new opening + intro scenes)."); }
+    public static void ShowVersion() { Debug.Log(Tag + " This is the V9 installer (cage around the real book, shield by hand with a visible grip bar, abyss, key slot, wheel with a black metal frame, snakes, window, audio, music by progress, silent opening with soft fire, new camera-animated intro)."); }
 
     [MenuItem("Tools/Basilisk/Final Polish/Test/1) Jump to the treasure room (Play mode)")]
     public static void TestJump() { RunTest("jump"); }
@@ -395,7 +410,7 @@ public static partial class SalazarInstaller
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             active = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
         }
-        Debug.Log("[FINAL POLISH VERIFY V8] checking: treasure room, cage, shield, abyss, audio, window");
+        Debug.Log("[FINAL POLISH VERIFY V9] checking: treasure room, cage, shield, abyss, audio, window");
         int problems = 0;
         GameObject root = FindRootObject(active);
         if (root == null) { Debug.LogError("[Salazar] VERIFY: the root \"" + RootName + "\" is not in the scene. Run the installer."); return; }
@@ -499,7 +514,10 @@ public static partial class SalazarInstaller
                 bool fixedAxis = hingeV.connectedBody == null && (rbV.constraints & RigidbodyConstraints.FreezePosition) == RigidbodyConstraints.FreezePosition && !rbV.isKinematic && Mathf.Abs(hingeV.axis.z) > 0.99f;
                 if (!fixedAxis) { Debug.LogError("[Salazar] VERIFY: the wheel's axis is not fixed in the world (HingeJoint connected to the world, FreezePosition, hinge axis = the wheel's z)."); problems++; }
                 if (Mathf.Abs(lp.x - WheelX) > 0.3f || Mathf.Abs(lp.z - WheelZ) > 0.3f) { Debug.LogError("[Salazar] VERIFY: the wheel is not at its V7 place (x " + WheelX + ", z " + WheelZ + ") but at " + lp.ToString("0.00") + ". Run Install All again."); problems++; }
-                else Debug.Log("[Salazar] VERIFY: floating wheel at " + lp.ToString("0.00") + ", HingeJoint fixed to the world, position frozen: OK.");
+                else Debug.Log("[Salazar] VERIFY: floating wheel at " + lp.ToString("0.00") + ", HingeJoint, position frozen: OK (at run time its hinge is connected to a kinematic axle that moves with the room; see SalazarWheel.EnsureAxle).");
+                if (FindDeep(root.transform, "WheelFrame0") == null || FindDeep(root.transform, "WheelDarkBacking") == null) { Debug.LogError("[Salazar] VERIFY (V9): the near-black metal frame round the wheel is missing. Run Install All again."); problems++; }
+                else Debug.Log("[Salazar] VERIFY (V9): near-black metal frame round the wheel and the gears: present.");
+                if (FindDeep(root.transform, "BannerCloth") != null) { Debug.LogError("[Salazar] VERIFY (V9): the green banners behind the wheel are still there. Run Install All again."); problems++; }
             }
             if (FindDeep(root.transform, "WheelAura") != null) { Debug.LogError("[Salazar] VERIFY: the old big halo plane \"WheelAura\" is still in the room (it painted the wheel's body green from the side). Run Install All again."); problems++; }
             else Debug.Log("[Salazar] VERIFY: no big halo plane behind the wheel (V8); " + (wheelV.gems != null ? wheelV.gems.Length : 0) + " emerald glows light the stones only.");
@@ -701,15 +719,7 @@ public static partial class SalazarInstaller
         Sconce(room, new Vector3(28.8f, 2.0f, 1.2f), new Vector3(1, 0, 0), bronze, flame, glow);
         Sconce(room, new Vector3(28.8f, 2.0f, 6.8f), new Vector3(1, 0, 0), bronze, flame, glow);
 
-        // two dark-green banners with a gold border on the north wall (plain: no symbols)
-        foreach (float bx in new[] { 31.3f, 32.9f })
-        {
-            Prim(PrimitiveType.Cube, "BannerCloth", room, new Vector3(bx, 1.9f, 0.16f), new Vector3(0.8f, 1.6f, 0.03f), cloth, false, null);
-            Prim(PrimitiveType.Cube, "BannerTop", room, new Vector3(bx, 2.72f, 0.15f), new Vector3(0.92f, 0.05f, 0.05f), gold, false, null);
-            Prim(PrimitiveType.Cube, "BannerBottom", room, new Vector3(bx, 1.08f, 0.15f), new Vector3(0.92f, 0.05f, 0.05f), gold, false, null);
-            Prim(PrimitiveType.Cube, "BannerL", room, new Vector3(bx - 0.43f, 1.9f, 0.15f), new Vector3(0.04f, 1.6f, 0.05f), gold, false, null);
-            Prim(PrimitiveType.Cube, "BannerR", room, new Vector3(bx + 0.43f, 1.9f, 0.15f), new Vector3(0.04f, 1.6f, 0.05f), gold, false, null);
-        }
+        // V9: the two dark-green banners that hung on the north wall right behind the floating wheel are removed: the green cloth made the wheel and its gears melt into the background.
 
         // snake reliefs on the east wall either side of the door (a stylised coil of green scales with a gold-eyed head)
         foreach (float zr in new[] { 2.55f, 5.45f })
@@ -740,7 +750,7 @@ public static partial class SalazarInstaller
         {
             float th = 360f / teeth * i;
             float r = radius + 0.02f;
-            Prim(PrimitiveType.Cube, "Tooth" + i, g, new Vector3(r * Mathf.Cos(th * Mathf.Deg2Rad), r * Mathf.Sin(th * Mathf.Deg2Rad), 0f), new Vector3(0.06f, 0.05f, 0.025f), body, false, new Vector3(0f, 0f, th));
+            Prim(PrimitiveType.Cube, "Tooth" + i, g, new Vector3(r * Mathf.Cos(th * Mathf.Deg2Rad), r * Mathf.Sin(th * Mathf.Deg2Rad), 0f), new Vector3(0.07f, 0.06f, 0.03f), rim, false, new Vector3(0f, 0f, th));      // V9: gold teeth (emphasised against the black backing)
         }
         return g;
     }

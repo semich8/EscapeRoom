@@ -16,7 +16,7 @@ public class OpeningSceneController : MonoBehaviour
     public Canvas[] canvases;
     public Transform audioParent;
 
-    AudioSource m_Music, m_Click;
+    AudioSource m_Click, m_Fire;
     bool m_Started;
 
     void Start()
@@ -26,18 +26,41 @@ public class OpeningSceneController : MonoBehaviour
         foreach (var c in canvases) if (c != null) c.worldCamera = cam;
 
         var parent = audioParent != null ? audioParent : transform;
-        var music = GameFlowAudio.Music("Music_Opening");
-        if (music != null) { m_Music = GameFlowAudio.Make(parent, "Music", music, true, 0.5f, false); m_Music.Play(); }
+        // V9: NO background music in this scene (the old optional Music_Opening file is not played any more). Only the soft fire below.
+        SilenceEverythingElse();
         // V8: a gentle fire-and-candles background, for this scene only (the harsh fire loop of the Basilisk room stays removed)
         var fire = GameFlowAudio.Make(parent, "CandleCrackle", GameFlowAudio.SoftFire(), true, 0.45f, true, 3f, 14f);
         fire.spatialBlend = 0.4f;
         fire.transform.localPosition = new Vector3(0f, 1.5f, 0.5f);
         SalazarBus.Route(fire, SalazarBus.Bus.Ambience);
         fire.Play();
+        m_Fire = fire;
+        Invoke(nameof(AuditAudio), 1.0f);                      // a log line naming every sound that is really playing in this scene
         m_Click = GameFlowAudio.Make(parent, "Click", GameFlowAudio.Click(), false, 0.8f, false);
 
         if (startButton != null) { startButton.onClick.RemoveListener(OnStartPressed); startButton.onClick.AddListener(OnStartPressed); }
         GameFlow.FadeIn(1.6f);
+    }
+
+    /// <summary>V9: stop every other audio source that exists now (including persistent ones such as the central music player) and keep the central player silent in this scene.</summary>
+    void SilenceEverythingElse()
+    {
+        foreach (var a in FindObjectsByType<AudioSource>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            if (a != null && a.isPlaying) { Debug.Log("[Opening] stopping a foreign sound: '" + a.name + "' clip=" + (a.clip != null ? a.clip.name : "none")); a.Stop(); }
+    }
+
+    void AuditAudio()
+    {
+        int n = 0;
+        foreach (var a in FindObjectsByType<AudioSource>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            if (a == null || !a.isPlaying) continue;
+            n++;
+            bool ours = a == m_Fire || a == m_Click;
+            Debug.Log("[Opening] AUDIO: playing '" + a.name + "' (on '" + a.transform.root.name + "') clip=" + (a.clip != null ? a.clip.name : "none") + " volume=" + a.volume.ToString("0.00") + (ours ? "  [expected: the soft fire]" : "  [UNEXPECTED - stopped]"));
+            if (!ours) a.Stop();
+        }
+        Debug.Log("[Opening] AUDIO: " + n + " sound(s) were playing 1 s after the menu opened. Only the soft fire should be one of them.");
     }
 
     void OnDestroy() { if (startButton != null) startButton.onClick.RemoveListener(OnStartPressed); }
@@ -76,10 +99,12 @@ public class OpeningSceneController : MonoBehaviour
     IEnumerator Go()
     {
         foreach (var o in menuObjects) if (o != null) o.SetActive(false);     // nothing of the menu stays visible
-        if (m_Music != null)
+        if (m_Fire != null)                                    // V9: the fire fades out and stops completely before the intro begins
         {
-            float v = m_Music.volume;
-            for (float t = 0f; t < 0.8f; t += Time.deltaTime) { m_Music.volume = Mathf.Lerp(v, 0f, t / 0.8f); yield return null; }
+            float v = m_Fire.volume;
+            for (float t = 0f; t < 0.8f; t += Time.deltaTime) { m_Fire.volume = Mathf.Lerp(v, 0f, t / 0.8f); yield return null; }
+            m_Fire.Stop();
+            Debug.Log("[Opening] the fire sound stopped (going to the intro).");
         }
         GameFlow.PlayIntro();
     }

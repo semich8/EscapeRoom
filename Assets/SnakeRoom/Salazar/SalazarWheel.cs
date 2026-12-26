@@ -33,7 +33,7 @@ public class SalazarWheel : SalazarItem
     float m_Want, m_HandPrev, m_Over, m_NextMsg, m_LastTick, m_DebugUntil;
     bool m_HadHand;
     float m_GearAngle = float.NaN;
-    float m_Baseline, m_HandTurn, m_LastLog;
+    float m_Baseline, m_HandTurn, m_LastLog, m_DebugStartAngle, m_DebugCheckAt;
     bool m_WarnedDrift;
     /// <summary>How far the wheel has been turned since it was released (degrees, measured from the angle at the moment of release).</summary>
     public float TurnedSinceRelease { get { return Mathf.Abs(Mathf.DeltaAngle(m_Baseline, Angle)); } }
@@ -46,6 +46,7 @@ public class SalazarWheel : SalazarItem
     {
         base.Awake();
         m_Joint = GetComponent<HingeJoint>();
+        EnsureAxle();
         m_AxisW = transform.TransformDirection(m_Joint.axis).normalized;
         m_ZeroW = transform.up;
         m_RestRot = transform.localRotation;
@@ -66,6 +67,51 @@ public class SalazarWheel : SalazarItem
     }
 
     protected override bool MayReturnHome() { return false; }
+
+    Rigidbody m_Axle;
+
+    /// <summary>
+    /// V9 ROOT-CAUSE FIX (P did nothing). The hinge was "connected to the world": Unity then stores the anchor as a fixed point in WORLD space at the moment the joint is created.
+    /// This room is a child of the magic corridor, which is moved (shifted down / along) after the scene starts. The wheel moved with its parent, the joint's anchor stayed behind,
+    /// so the joint dragged the wheel back to the old point, and with the position frozen the wheel could not turn at all (the torque was applied, the angle did not change).
+    /// Now the hinge is connected to a tiny kinematic "WheelAxle" body that is a CHILD OF THE WHEEL'S MOUNT, so the axis always moves together with the room.
+    /// Still a real HingeJoint on a real Rigidbody, still fixed in the room (the axle never moves by itself).
+    /// </summary>
+    void EnsureAxle()
+    {
+        if (m_Joint == null) return;
+        Transform parent = transform.parent != null ? transform.parent : transform;
+        var axleT = parent.Find("WheelAxle");
+        if (axleT == null)
+        {
+            var go = new GameObject("WheelAxle");
+            go.transform.SetParent(parent, false);
+            axleT = go.transform;
+        }
+        axleT.position = transform.position;
+        axleT.rotation = transform.rotation;
+        m_Axle = axleT.GetComponent<Rigidbody>();
+        if (m_Axle == null) m_Axle = axleT.gameObject.AddComponent<Rigidbody>();
+        m_Axle.isKinematic = true;
+        m_Axle.useGravity = false;
+        m_Joint.connectedBody = m_Axle;
+        m_Joint.autoConfigureConnectedAnchor = false;
+        m_Joint.anchor = Vector3.zero;
+        m_Joint.connectedAnchor = Vector3.zero;
+        m_Joint.enableCollision = false;
+        Debug.Log("[Salazar] WHEEL: hinge connected to the kinematic axle '" + axleT.name + "' (moves together with the room). Axis (world) " + transform.TransformDirection(m_Joint.axis).ToString("0.00") + ".");
+    }
+
+    /// <summary>One line with everything that can stop the wheel from turning.</summary>
+    public string StateLine()
+    {
+        string c = Body != null ? Body.constraints.ToString() : "no rigidbody";
+        float off = (m_Axle != null) ? Vector3.Distance(transform.position, m_Axle.position) : -1f;
+        return "unlocked=" + Unlocked + " done=" + Done + " angle=" + Angle.ToString("0.0") + " baseline=" + m_Baseline.ToString("0.0") + " want=" + m_Want.ToString("0.0")
+               + " handTurn=" + m_HandTurn.ToString("0.0") + " limits=[" + m_Joint.limits.min.ToString("0") + "," + m_Joint.limits.max.ToString("0") + "] useLimits=" + m_Joint.useLimits
+               + " body(kinematic=" + (Body != null && Body.isKinematic) + ", sleeping=" + (Body != null && Body.IsSleeping()) + ", constraints=" + c + ", angVel=" + (Body != null ? Body.angularVelocity.magnitude.ToString("0.00") : "-") + ")"
+               + " axleOffset=" + off.ToString("0.000") + "m held=" + IsHeld + " debugActive=" + (Time.time < m_DebugUntil) + " timeScale=" + Time.timeScale.ToString("0.0");
+    }
 
     void Start()
     {
@@ -90,7 +136,7 @@ public class SalazarWheel : SalazarItem
     void FreezeAll(bool all)
     {
         if (Body == null) return;
-        Body.constraints = all ? RigidbodyConstraints.FreezeAll : (RigidbodyConstraints.FreezePosition | RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationY);
+        Body.constraints = all ? RigidbodyConstraints.FreezeAll : (RigidbodyConstraints.FreezePosition);   // V9: only the position is frozen; the HingeJoint itself allows turning about its own axis only (world-axis rotation locks could block it)
         if (all) { Body.linearVelocity = Vector3.zero; Body.angularVelocity = Vector3.zero; }
     }
 
@@ -178,6 +224,7 @@ public class SalazarWheel : SalazarItem
             have = true;
         }
         if (!have) return;
+        if (Body.IsSleeping()) Body.WakeUp();
         float err = Mathf.DeltaAngle(Angle, m_Want) * Mathf.Deg2Rad;
         float w = Vector3.Dot(Body.angularVelocity, m_AxisW);
         Body.AddTorque(m_AxisW * (60f * err - 12f * w), ForceMode.Acceleration);
@@ -192,6 +239,13 @@ public class SalazarWheel : SalazarItem
         if (gems != null)
             for (int i = 0; i < gems.Length; i++)
                 if (gems[i] != null) gems[i].Set(Unlocked || Done ? Mathf.Clamp01((Time.time - m_UnlockedAt) / 0.3f - i) : 0f);
+        if (m_DebugCheckAt > 0f && Time.time >= m_DebugCheckAt)
+        {
+            m_DebugCheckAt = 0f;
+            float moved = Mathf.Abs(Mathf.DeltaAngle(m_DebugStartAngle, Angle));
+            if (moved < 3f) Debug.LogWarning("[Salazar] WHEEL: after 1.2 s of the PC test the wheel moved only " + moved.ToString("0.0") + " deg. Something blocks it. " + StateLine());
+            else Debug.Log("[Salazar] WHEEL: the PC test is turning the wheel normally (" + moved.ToString("0") + " deg in 1.2 s). " + StateLine());
+        }
         if (aura != null) aura.Set(Unlocked || Done ? 1f : 0f);
         if (float.IsNaN(m_GearAngle) || Mathf.Abs(a - m_GearAngle) > 0.02f)         // the gears are written only when the wheel really moved
         {
@@ -278,11 +332,16 @@ public class SalazarWheel : SalazarItem
     /// <summary>Editor test: the wheel turns itself, driven by the same torque a hand would use.</summary>
     public void DebugTurn()
     {
-        if (!Unlocked) { Debug.Log("[Salazar] test: the wheel is still locked (put the key in the socket first)."); return; }
+        Debug.Log("[Salazar] WHEEL: P received. State: " + StateLine());
+        if (Done) { Debug.Log("[Salazar] WHEEL: P ignored: the wheel is already finished."); return; }
+        if (!Unlocked) { Debug.Log("[Salazar] WHEEL: P rejected: the wheel is still locked (put the key in the socket first)."); return; }
         m_HadHand = false;
         FreezeAll(false);
+        if (Body != null) Body.WakeUp();
         m_Want = Angle;
         m_DebugUntil = Time.time + 6f;
+        m_DebugStartAngle = Angle;
+        m_DebugCheckAt = Time.time + 1.2f;
         Debug.Log("[Salazar] WHEEL: the PC test (P) turns the wheel gradually from " + Angle.ToString("0.0") + " deg.");
     }
 }

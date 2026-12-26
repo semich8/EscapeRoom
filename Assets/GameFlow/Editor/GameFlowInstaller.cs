@@ -354,114 +354,160 @@ public static class GameFlowInstaller
         return m;
     }
 
+    static Material LobbyMat(string name, Material fallback)
+    {
+        var m = AssetDatabase.LoadAssetAtPath<Material>(LobbyMatDir + name + ".mat");
+        if (m == null) { Debug.LogWarning("[GameFlow C1 V9] The lobby material " + name + " was not found in " + LobbyMatDir + "; a similar one is used."); return fallback; }
+        return m;
+    }
+
+    /// <summary>
+    /// V9: the intro = a replica of the REAL entrance lobby of the Basilisk room, built with the lobby's own builder helpers (SrBuild.Slab / Quad) and its own materials,
+    /// with the same measurements read from the Basilisk scene: interior width 3.2 m (x -1.6..1.6), height 3.0 m, length 5.3 m (z 0..5.3 here = -13.6..-8.3 there), torches at
+    /// (-1.25, 1.9, 1.2) and (1.25, 1.9, 3.4), banners at x +-1.54 / z 2.3, ceiling beams at z 1.4 and 3.6, wall ribs at z 0.5 / 2.4 / 4.3, doorway 2.4 x 2.6 with a white stone frame.
+    /// The front doorway leads (as in the real lobby) into darkness; the back doorway is the passage the player came from: a stone door falls from a slot in the ceiling and closes it.
+    /// The camera is moved by a real AnimationClip on the wrapper "IntroCameraRig" (parent of the XR rig).
+    /// </summary>
     static void BuildIntroScene()
     {
-        // leftovers of the earlier intro (the wall that slid aside, the ball of light, the passage): the old assets are removed
-        foreach (var old in new[] { GameFlowKit.Dir + "/Textures/GateSeal.png", GameFlowKit.Dir + "/Materials/GF_Intro_SealGold.mat", GameFlowKit.Dir + "/Materials/GF_Intro_SealRed.mat",
-                                     GameFlowKit.Dir + "/Materials/GF_Intro_Gold.mat", GameFlowKit.Dir + "/Materials/IntroCameraRT.renderTexture",
-                                     GameFlowKit.Dir + "/Materials/GF_Intro_OrbCore.mat", GameFlowKit.Dir + "/Materials/GF_Intro_OrbHalo.mat", GameFlowKit.Dir + "/Materials/GF_Intro_Mist.mat",
-                                     GameFlowKit.Dir + "/Materials/GF_Intro_MoonShaft.mat", GameFlowKit.Dir + "/Materials/GF_Intro_Window.mat", GameFlowKit.Dir + "/Materials/GF_Intro_PassageFloor.mat",
-                                     GameFlowKit.Dir + "/Materials/GF_Intro_Carpet.mat", GameFlowKit.Dir + "/Materials/GF_Intro_Slab.mat",
-                                     GameFlowKit.Dir + "/Animation/Intro_Cutscene.anim", GameFlowKit.Dir + "/Animation/Intro_Cutscene.controller" })
+        foreach (var old in new[] { GameFlowKit.Dir + "/Animation/Intro_Cutscene.anim", GameFlowKit.Dir + "/Animation/Intro_Cutscene.controller" })
             if (AssetDatabase.LoadAssetAtPath<Object>(old) != null) AssetDatabase.DeleteAsset(old);
 
-        Debug.Log("[GameFlow C1 V8] Building the NEW intro scene (a lobby-like corridor; a stone slab closes behind the player).");
+        Debug.Log("[GameFlow C1 V9] Building the NEW intro scene (a replica of the real lobby, an animated camera, a falling stone door).");
         NewScene();
         var M = GameFlowBuild.MakeMats("GF_Intro", new Color(0.88f, 0.86f, 0.95f), Warm);
-        GameFlowBuild.Environment(new Color(0.13f, 0.14f, 0.21f), new Color(0.04f, 0.045f, 0.08f), 0.018f);
+        GameFlowBuild.Environment(new Color(0.02f, 0.02f, 0.03f), Color.black, 0.0f);
         var world = new GameObject("World").transform;
 
-        // ---- the lobby's own materials (copies with a tiling for a long corridor): chess floor, stone walls, ceiling, beams, iron
-        const float W = 5f, H = 4.0f, Zb = -3f, Zf = 13f, Len = Zf - Zb;                       // x -2.5..2.5, z -3..13 (start point z = 0)
-        var floorBlack = LobbyCopy("LobbyMarbleBlack", "GF_Intro_V8_FloorBlack", new Vector2(W, Len), M.floor);
-        var floorWhite = LobbyCopy("LobbyMarbleWhite", "GF_Intro_V8_FloorWhite", Vector2.one, M.marble);
-        var wallLong = LobbyCopy("LobbyStoneA", "GF_Intro_V8_WallLong", new Vector2(Len / 2f, H / 2f), M.stoneSide);
-        var wallEnd = LobbyCopy("LobbyStoneA", "GF_Intro_V8_WallEnd", new Vector2(W / 2f, H / 2f), M.stoneEnd);
-        var ceil = LobbyCopy("LobbyCeiling", "GF_Intro_V8_Ceiling", new Vector2(W / 2f, Len / 2f), M.ceiling);
-        var beam = LobbyCopy("LobbyBeam", "GF_Intro_V8_Beam", new Vector2(1f, 1f), M.dark);
-        var iron = LobbyCopy("LobbyIron", "GF_Intro_V8_Iron", new Vector2(1f, 1f), M.dark);
-        var banner = LobbyCopy("LobbyBanner", "GF_Intro_V8_Banner", Vector2.one, M.door);
-        var slabMat = LobbyCopy("LobbyStoneC", "GF_Intro_V8_Slab", new Vector2(1.6f, 1.6f), M.stoneEnd);
+        var stoneA = LobbyMat("LobbyStoneA", M.stoneSide);
+        var stoneC = LobbyMat("LobbyStoneC", M.stoneEnd);
+        var ceil = LobbyMat("LobbyCeiling", M.ceiling);
+        var board = LobbyMat("LobbyBoard", M.floor);
+        var iron = LobbyMat("LobbyIron", M.dark);
+        var banner = LobbyMat("LobbyBanner", M.door);
+        var flameM = LobbyMat("LobbyFlame", M.flame);
+        var haloHi = LobbyMat("LobbyHaloHi", M.flame);
+        var haloLo = LobbyMat("LobbyHaloLo", M.flame);
+        var poolHi = LobbyMat("LobbyPoolHi", M.flame);
+        var poolLo = LobbyMat("LobbyPoolLo", M.flame);
+        var fog = LobbyMat("LobbyFog", M.dark);
+        var voidMat = LobbyCopy("LobbyIron", "GF_Intro_V9_Void", Vector2.one, M.dark);
+        if (voidMat != null && voidMat.HasProperty("_BaseColor")) { voidMat.SetColor("_BaseColor", new Color(0.004f, 0.004f, 0.006f, 1f)); EditorUtility.SetDirty(voidMat); }
 
+        const float X = 1.6f, H = 3.0f, Len = 5.3f, HW = 1.2f, DOOR_H = 2.6f;           // the real lobby's numbers (see above)
+        var t3 = new Vector2(3f, 3f);
+        float zc = Len * 0.5f;
         var hall = GameFlowKit.Empty("Corridor", world, Vector3.zero);
-        float cz = (Zb + Zf) * 0.5f;
-        GameFlowKit.Box("FloorBase", hall, new Vector3(0f, -0.1f, cz), new Vector3(W, 0.2f, Len), floorBlack);
-        for (int ix = 0; ix < 5; ix++)                                                           // the chess floor: white squares (1 x 1 m) on the black marble
-            for (int iz = 0; iz < (int)Len; iz++)
-                if (((ix + iz) & 1) == 0)
-                    GameFlowKit.Quad("Tile", hall, new Vector3(-2f + ix, 0.004f, Zb + 0.5f + iz), new Vector3(90f, 0f, 0f), new Vector2(1f, 1f), floorWhite);
-        GameFlowKit.Box("Ceiling", hall, new Vector3(0f, H + 0.1f, cz - 0.15f), new Vector3(W + 0.6f, 0.2f, Len + 0.3f), ceil);
-        for (float z = Zb + 2f; z < Zf - 0.5f; z += 3f)
-            GameFlowKit.Box("Beam", hall, new Vector3(0f, H - 0.17f, z), new Vector3(W, 0.34f, 0.4f), beam);
-        GameFlowKit.Box("WallL", hall, new Vector3(-W / 2f - 0.15f, H / 2f, cz), new Vector3(0.3f, H, Len + 0.6f), wallLong);
-        GameFlowKit.Box("WallR", hall, new Vector3(W / 2f + 0.15f, H / 2f, cz), new Vector3(0.3f, H, Len + 0.6f), wallLong);
-        // the far end: a closed pair of iron-bound doors, like the lobby's way into the Basilisk room
-        GameFlowKit.Box("WallFront", hall, new Vector3(0f, H / 2f, Zf + 0.15f), new Vector3(W + 0.6f, H, 0.3f), wallEnd);
-        GameFlowKit.Box("DoorL", hall, new Vector3(-0.55f, 1.55f, Zf - 0.1f), new Vector3(1.05f, 3.1f, 0.18f), iron);
-        GameFlowKit.Box("DoorR", hall, new Vector3(0.55f, 1.55f, Zf - 0.1f), new Vector3(1.05f, 3.1f, 0.18f), iron);
-        GameFlowKit.Box("DoorFrameL", hall, new Vector3(-1.2f, 1.7f, Zf - 0.15f), new Vector3(0.22f, 3.4f, 0.3f), floorWhite);
-        GameFlowKit.Box("DoorFrameR", hall, new Vector3(1.2f, 1.7f, Zf - 0.15f), new Vector3(0.22f, 3.4f, 0.3f), floorWhite);
-        GameFlowKit.Box("DoorFrameTop", hall, new Vector3(0f, 3.5f, Zf - 0.15f), new Vector3(2.64f, 0.22f, 0.3f), floorWhite);
-        // the way back: a doorway in the back wall (2.4 m wide, 3.2 m high) and, behind it, a small dim room: this is the doorway the stone slab closes
-        const float OpW = 2.4f, OpH = 3.2f;
-        float sideW = (W + 0.6f - OpW) / 2f;
-        GameFlowKit.Box("BackL", hall, new Vector3(-(OpW / 2f + sideW / 2f), H / 2f, Zb - 0.15f), new Vector3(sideW, H, 0.3f), wallEnd);
-        GameFlowKit.Box("BackR", hall, new Vector3(OpW / 2f + sideW / 2f, H / 2f, Zb - 0.15f), new Vector3(sideW, H, 0.3f), wallEnd);
-        GameFlowKit.Box("BackLintel", hall, new Vector3(0f, OpH + (H - OpH) / 2f, Zb - 0.15f), new Vector3(OpW, H - OpH, 0.3f), wallEnd);
-        GameFlowKit.Box("DoorwayFrameL", hall, new Vector3(-OpW / 2f - 0.11f, OpH / 2f, Zb + 0.05f), new Vector3(0.22f, OpH, 0.14f), floorWhite);
-        GameFlowKit.Box("DoorwayFrameR", hall, new Vector3(OpW / 2f + 0.11f, OpH / 2f, Zb + 0.05f), new Vector3(0.22f, OpH, 0.14f), floorWhite);
-        GameFlowKit.Box("DoorwayFrameTop", hall, new Vector3(0f, OpH + 0.11f, Zb + 0.05f), new Vector3(OpW + 0.44f, 0.22f, 0.14f), floorWhite);
-        var alcove = GameFlowKit.Empty("Alcove", world, new Vector3(0f, 0f, Zb - 0.3f));
-        GameFlowKit.Box("Floor", alcove, new Vector3(0f, -0.1f, -1.6f), new Vector3(3.2f, 0.2f, 3.2f), floorBlack);
-        GameFlowKit.Box("Ceiling", alcove, new Vector3(0f, 3.6f, -1.6f), new Vector3(3.6f, 0.2f, 3.4f), ceil);
-        GameFlowKit.Box("WallL", alcove, new Vector3(-1.7f, 1.8f, -1.6f), new Vector3(0.2f, 3.6f, 3.4f), wallEnd);
-        GameFlowKit.Box("WallR", alcove, new Vector3(1.7f, 1.8f, -1.6f), new Vector3(0.2f, 3.6f, 3.4f), wallEnd);
-        GameFlowKit.Box("End", alcove, new Vector3(0f, 1.8f, -3.3f), new Vector3(3.6f, 3.6f, 0.2f), wallEnd);
-        var alcoveGlow = GameFlowKit.Glow("GF_Intro_V8_AlcoveGlow", GameFlowKit.Tex("glow.png"), new Color(1f, 0.62f, 0.3f, 0.32f), false);
-        GameFlowKit.Quad("AlcoveGlow", alcove, new Vector3(0f, 1.4f, -3.15f), Vector3.zero, new Vector2(3.0f, 3.0f), alcoveGlow).transform.localEulerAngles = new Vector3(0f, 180f, 0f);
 
-        // the stone slab: it hangs RAISED above the ceiling (invisible from inside) and comes down into the doorway. It is 2 cm recessed behind the wall's face and slimmer than the
-        // wall, so when it is up it is completely hidden inside the lintel. Its collider is off until it falls. It must move, so it is not static.
-        var slab = GameFlowKit.Box("StoneSlab", hall, new Vector3(0f, OpH / 2f, Zb - 0.15f), new Vector3(OpW + 0.04f, OpH + 0.04f, 0.26f), slabMat);
-        GameObjectUtility.SetStaticEditorFlags(slab, 0);
-        var slabCol = slab.GetComponent<Collider>();
-        var doorway = GameFlowKit.Empty("DoorwayPoint", world, new Vector3(0f, 1.6f, Zb - 0.15f));
-        // a plain wall behind the doorway's front: after closing it must look like wall: the same stone as the wall (copy "WallEnd"); the slab's tiling is stronger so the blocks look the same size
+        // the shell (same pieces, thicknesses and texture sizes as the real lobby)
+        SrBuild.Slab(hall, "Floor", new Vector3(0, -0.1f, zc), new Vector3(2 * X, 0.2f, Len), board, t3, true, false);
+        SrBuild.Slab(hall, "Ceiling", new Vector3(0, H + 0.1f, zc), new Vector3(2 * X + 0.6f, 0.2f, Len + 0.3f), ceil, t3);
+        SrBuild.Slab(hall, "WallL", new Vector3(-X - 0.15f, H * 0.5f, zc), new Vector3(0.3f, H, Len + 0.3f), stoneA, t3);
+        SrBuild.Slab(hall, "WallR", new Vector3(X + 0.15f, H * 0.5f, zc), new Vector3(0.3f, H, Len + 0.3f), stoneA, t3);
+        float pw = X - HW;
+        // front (leads into the Basilisk room's dark): panels + frame exactly as in the lobby
+        SrBuild.Slab(hall, "FrontPanelL", new Vector3(-(HW + pw * 0.5f), H * 0.5f, Len + 0.05f), new Vector3(pw, H, 0.1f), stoneC, t3, false);
+        SrBuild.Slab(hall, "FrontPanelR", new Vector3((HW + pw * 0.5f), H * 0.5f, Len + 0.05f), new Vector3(pw, H, 0.1f), stoneC, t3, false);
+        SrBuild.Slab(hall, "FrontPanelTop", new Vector3(0, DOOR_H + (H - DOOR_H) * 0.5f, Len + 0.05f), new Vector3(2 * HW, H - DOOR_H, 0.1f), stoneC, t3, false);
+        SrBuild.Slab(hall, "DoorPostL", new Vector3(-HW - 0.3f, DOOR_H * 0.5f, Len - 0.3f), new Vector3(0.6f, DOOR_H, 0.6f), stoneC, t3);
+        SrBuild.Slab(hall, "DoorPostR", new Vector3(HW + 0.3f, DOOR_H * 0.5f, Len - 0.3f), new Vector3(0.6f, DOOR_H, 0.6f), stoneC, t3);
+        SrBuild.Slab(hall, "DoorLintel", new Vector3(0, DOOR_H + 0.25f, Len - 0.3f), new Vector3(2 * HW + 1.2f, 0.5f, 0.6f), stoneA, t3);
+        SrBuild.Quad(hall, "FrontVoid", new Vector3(0, 1.5f, Len + 0.6f), Vector3.zero, new Vector2(3.4f, 3.2f), voidMat);
+        // back: the same doorway, mirrored (the passage the player came from)
+        SrBuild.Slab(hall, "BackPanelL", new Vector3(-(HW + pw * 0.5f) - 0.15f, H * 0.5f, -0.15f), new Vector3(pw + 0.3f, H, 0.3f), stoneC, t3);
+        SrBuild.Slab(hall, "BackPanelR", new Vector3((HW + pw * 0.5f) + 0.15f, H * 0.5f, -0.15f), new Vector3(pw + 0.3f, H, 0.3f), stoneC, t3);
+        SrBuild.Slab(hall, "BackPanelTop", new Vector3(0, DOOR_H + (H - DOOR_H) * 0.5f, -0.15f), new Vector3(2 * HW, H - DOOR_H, 0.3f), stoneC, t3);
+        SrBuild.Slab(hall, "BackPostL", new Vector3(-HW - 0.3f, DOOR_H * 0.5f, 0.3f), new Vector3(0.6f, DOOR_H, 0.6f), stoneC, t3);
+        SrBuild.Slab(hall, "BackPostR", new Vector3(HW + 0.3f, DOOR_H * 0.5f, 0.3f), new Vector3(0.6f, DOOR_H, 0.6f), stoneC, t3);
+        SrBuild.Slab(hall, "BackLintel", new Vector3(0, DOOR_H + 0.25f, 0.3f), new Vector3(2 * HW + 1.2f, 0.5f, 0.6f), stoneA, t3);
+        SrBuild.Quad(hall, "BackVoid", new Vector3(0, 1.4f, -0.9f), new Vector3(0, 180, 0), new Vector2(3.4f, 3.2f), voidMat);
+        foreach (float bz in new[] { 1.4f, 3.6f })
+            SrBuild.Slab(hall, "Beam", new Vector3(0, H - 0.25f, bz), new Vector3(2 * X, 0.5f, 0.5f), stoneA, t3, false);
+        foreach (float sx in new[] { -1f, 1f })
+            foreach (float rz in new[] { 0.5f, 2.4f, 4.3f })
+                SrBuild.Slab(hall, "Rib", new Vector3(sx * (X - 0.15f), H * 0.5f, rz), new Vector3(0.3f, H, 0.5f), stoneC, t3, false);
+        foreach (float sx in new[] { -1f, 1f })
+            SrBuild.Slab(hall, "Banner", new Vector3(sx * (X - 0.06f), 2.1f, 2.3f), new Vector3(0.05f, 1.9f, 0.8f), banner, new Vector2(1.2f, 1.2f), false, false);
 
-        // banners like in the lobby, and torches with glowing pools (the "Performance" URP asset switches additional lights off, so the light is drawn as glow quads)
-        foreach (float z in new[] { 6.5f, 10.5f })
-            foreach (float side in new[] { -1f, 1f })
-                GameFlowKit.Quad("Banner", hall, new Vector3(side * (W / 2f - 0.02f), 2.1f, z), new Vector3(0f, side * 90f, 0f), new Vector2(1.0f, 2.3f), banner);
-        var poolWall = GameFlowKit.Glow("GF_Intro_PoolWall", GameFlowKit.Tex("glow.png"), new Color(1f, 0.62f, 0.28f, 0.55f), false);
-        var poolFloor = GameFlowKit.Glow("GF_Intro_PoolFloor", GameFlowKit.Tex("glow.png"), new Color(1f, 0.58f, 0.25f, 0.42f), false);
-        var torches = new List<Transform>();
-        foreach (float z in new[] { 1.5f, 4.5f, 8.5f, 11.5f })
-            foreach (float side in new[] { -1f, 1f })
-                torches.Add(TorchWithGlow(hall, new Vector3(side * (W / 2f - 0.08f), 2.3f, z), side, M, poolWall, poolFloor, 3.4f, 4.2f));
-        var moon = Moon(world, new Color(0.5f, 0.57f, 0.98f), 0.8f);
+        // two torches, as in the lobby (a bracket and a cup stay; the flame, halo and floor pool form a group that goes out)
+        var flames = new List<Transform>();
+        var torchGroups = new List<GameObject>();
+        foreach (var tp in new[] { new Vector3(-(X - 0.35f), 1.9f, 1.2f), new Vector3(X - 0.35f, 1.9f, 3.4f) })
+        {
+            float side = Mathf.Sign(tp.x);
+            SrBuild.Slab(hall, "Bracket", tp + new Vector3(-side * 0.12f, -0.25f, 0), new Vector3(0.1f, 0.5f, 0.1f), iron, new Vector2(1, 1), false, false);
+            SrBuild.Slab(hall, "Cup", tp, new Vector3(0.22f, 0.14f, 0.22f), iron, new Vector2(1, 1), false, false);
+            var grp = GameFlowKit.Empty("TorchLight", hall, Vector3.zero);
+            Vector3 fp = tp + Vector3.up * 0.38f;
+            flames.Add(SrBuild.Quad(grp, "Flame", fp, new Vector3(0, 0, 0), new Vector2(0.4f, 0.75f), flameM));
+            flames.Add(SrBuild.Quad(grp, "Flame", fp, new Vector3(0, 90, 0), new Vector2(0.4f, 0.75f), flameM));
+            SrBuild.Quad(grp, "Halo", fp + new Vector3(-side * 0.3f, 0, 0), new Vector3(0, 90, 0), new Vector2(3.2f, 3.2f), side < 0 ? haloHi : haloLo);
+            SrBuild.Quad(grp, "Pool", new Vector3(tp.x - side * 0.9f, 0.015f, tp.z), new Vector3(90, 0, 0), new Vector2(3.4f, 3.4f), side < 0 ? poolHi : poolLo);
+            torchGroups.Add(grp.gameObject);
+        }
+        for (int i = 0; i < 5; i++)
+            SrBuild.Quad(hall, "Fog" + i, new Vector3(0, H * 0.5f, 0.6f + i * 0.9f), Vector3.zero, new Vector2(2 * X - 0.1f, H - 0.1f), fog);
+        var fx = hall.gameObject.AddComponent<SnakeRoomMagicCorridorFx>();
+        fx.lights = new Light[0]; fx.crystals = new Transform[0]; fx.orbs = new Transform[0]; fx.flames = flames.ToArray(); fx.spinners = new Transform[0];
 
-        // the trigger (3.5 m in front of the start point; it is a marker: the controller watches the player's head against its plane) and the puff of dust
-        var trig = GameFlowKit.Empty("IntroTrigger", world, new Vector3(0f, 1.5f, 3.5f));
-        var tc = trig.gameObject.AddComponent<BoxCollider>();
-        tc.isTrigger = true;
-        tc.size = new Vector3(W, 3f, 0.2f);
-        var dustMat = M.mote;
-        var dust = GameFlowKit.Particles("SlabDust", world, new Vector3(0f, 0.3f, Zb + 0.3f), dustMat, 0f, 2.4f, 0.5f, 0.55f, new Color(0.72f, 0.68f, 0.62f, 0.4f), new Vector3(2.4f, 0.2f, 0.3f), -0.02f, false, 50);
+        // the stone door: 2.44 wide, 2.7 high, 0.22 thick, inside the back doorway (between the stone posts); RAISED it hangs in the ceiling (hidden by the ceiling slab),
+        // a dark slot in the ceiling shows where it comes from. Its straps are plain boxes. The clip drops it.
+        const float slabC = 1.34f, slabUp = 2.75f;
+        var slab = SrBuild.Slab(hall, "StoneSlab", new Vector3(0, slabC + slabUp, 0.28f), new Vector3(2 * HW + 0.04f, 2.7f, 0.22f), stoneC, new Vector2(1.5f, 1.5f), true, false);
+        GameObjectUtility.SetStaticEditorFlags(slab.gameObject, 0);
+        foreach (float sy in new[] { -0.85f, 0.2f, 1.1f })
+            SrBuild.Slab(slab, "Strap", new Vector3(0, sy, 0.125f), new Vector3(2.3f, 0.1f, 0.04f), iron, new Vector2(1, 1), false, false);
+        SrBuild.Slab(hall, "CeilingSlot", new Vector3(0, H - 0.012f, 0.28f), new Vector3(2.5f, 0.024f, 0.36f), voidMat, new Vector2(1, 1), false, false);
+        var doorway = GameFlowKit.Empty("DoorwayPoint", world, new Vector3(0f, 1.4f, 0.25f));
+
+        // dust for the slam
+        var dust = GameFlowKit.Particles("SlabDust", world, new Vector3(0f, 0.3f, 0.8f), M.mote, 0f, 2.4f, 0.5f, 0.55f, new Color(0.72f, 0.68f, 0.62f, 0.4f), new Vector3(2.4f, 0.2f, 0.3f), -0.02f, false, 50);
         dust.gameObject.SetActive(false);
 
-        GameFlowBuild.PlayerAndPlumbing(new Vector3(0f, 0f, 0f));                                // the player starts at z = 0, looking along +z
+        // the player: the XR rig stands at the lobby's own spawn point (0.8 m from the back wall, looking along +z), inside the animated wrapper
+        GameFlowBuild.PlayerAndPlumbing(new Vector3(0f, 0f, 0.8f));
+        Camera cam = null;
+        foreach (var c in Object.FindObjectsByType<Camera>(FindObjectsInactive.Include, FindObjectsSortMode.None)) { if (cam == null || c.CompareTag("MainCamera")) cam = c; }
+        var wrap = GameFlowKit.Empty("IntroCameraRig", world, new Vector3(0f, 0f, 0.8f));
+        if (cam != null)
+        {
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = Color.black;
+            cam.transform.root.SetParent(wrap, true);
+        }
+        else Debug.LogError("[GameFlow C1 V9] No camera was found in the intro scene: the rig could not be placed in the animated wrapper.");
+
+        // ---- the animation: ONE clip on the scene's root ("World"): the camera wrapper (position, yaw, pitch, roll) and the falling door
+        var clip = GameFlowKit.NewClip("Intro_Cutscene");
+        const float Length = 7.5f;
+        var T = typeof(Transform);
+        GameFlowKit.Curve(clip, world, wrap, T, "m_LocalPosition.x", 0f, 0f, Length, 0f);
+        GameFlowKit.Curve(clip, world, wrap, T, "m_LocalPosition.z", 0f, 0.8f, 0.6f, 1.25f, 1.5f, 2.1f, 2.5f, 2.95f, 3.1f, 3.0f, Length, 3.0f);
+        // y: head bob while walking (lowest at each footfall), a small drop at the flinch, then the shake of the slam
+        var yk = new List<float> { 0f, 0f };
+        for (int k = 0; k < 4; k++) { float ts = 0.45f + k * 0.55f; yk.Add(ts - 0.2f); yk.Add(0.012f); yk.Add(ts); yk.Add(-0.022f); }
+        yk.AddRange(new[] { 2.6f, 0f, 2.9f, 0f, 3.05f, -0.05f, 3.4f, -0.01f, 4.0f, 0f, 4.9f, 0f, 4.94f, -0.05f, 4.99f, 0.03f, 5.05f, -0.025f, 5.12f, 0.015f, 5.2f, 0f, Length, 0f });
+        GameFlowKit.Curve(clip, world, wrap, T, "m_LocalPosition.y", yk.ToArray());
+        GameFlowKit.Curve(clip, world, wrap, T, "localEulerAnglesRaw.y", 0f, 0f, 2.9f, 0f, 3.4f, 100f, 3.85f, 184f, 4.15f, 180f, Length, 180f);
+        GameFlowKit.Curve(clip, world, wrap, T, "localEulerAnglesRaw.x", 0f, 0f, 2.85f, 0f, 3.05f, 5f, 3.4f, 0f, 3.95f, -7f, 4.9f, -2f, 5.0f, 3f, 5.4f, 0f, Length, 0f);
+        GameFlowKit.Curve(clip, world, wrap, T, "localEulerAnglesRaw.z", 0f, 0f, 2.5f, 0f, 2.6f, 0.4f, 2.7f, -0.4f, 2.8f, 0.3f, 2.9f, 0f, 4.9f, 0f, 4.94f, 1.6f, 5.0f, -1.4f, 5.07f, 1.0f, 5.15f, -0.6f, 5.25f, 0.2f, 5.4f, 0f, Length, 0f);
+        // the door: hangs up until 4.1 s, then falls like a heavy stone (free fall: distance grows with the square of the time), lands at 4.9 s, a tiny bounce
+        GameFlowKit.Curve(clip, world, slab, T, "m_LocalPosition.y", 0f, slabC + slabUp, 4.1f, slabC + slabUp, 4.3f, slabC + slabUp * 0.9375f, 4.5f, slabC + slabUp * 0.75f, 4.7f, slabC + slabUp * 0.4375f, 4.9f, slabC, 4.95f, slabC + 0.03f, 5.03f, slabC, Length, slabC);
+        GameFlowKit.FinishClip(clip, Length, "OnCutsceneEnd");
+        var ctrl = GameFlowKit.NewController("Intro_Cutscene", clip, true);
+        var anim = world.gameObject.AddComponent<Animator>();
+        anim.runtimeAnimatorController = ctrl;
+        anim.applyRootMotion = false;
 
         var ic = world.gameObject.AddComponent<IntroCutsceneController>();
         ic.audioParent = world;
-        ic.mainLight = moon;
-        ic.torches = torches.ToArray();
-        ic.slab = slab.transform;
-        ic.slabRaise = 4.4f;
-        ic.slabCollider = slabCol;
+        ic.cameraRig = wrap;
+        ic.slab = slab;
         ic.doorwayPoint = doorway;
-        ic.triggerPlane = trig;
+        ic.torchObjects = torchGroups.ToArray();
         ic.dust = dust.gameObject;
-        Debug.Log("[GameFlow C1 V8] Intro built: " + torches.Count + " torches, slab above the doorway at z=" + Zb + ", trigger at z=3.5, player at z=0.");
+        ic.length = Length;
+        Debug.Log("[GameFlow C1 V9] Intro built: a " + (2 * X).ToString("0.0") + " x " + H.ToString("0.0") + " x " + Len.ToString("0.0") + " m copy of the real lobby, 2 torches, stone door above the back doorway, camera wrapper at z 0.8, clip " + Length + " s.");
     }
 
     /// <summary>The time row of the success ending: the words (right-to-left) and, separately, the digits M:SS (left-to-right),

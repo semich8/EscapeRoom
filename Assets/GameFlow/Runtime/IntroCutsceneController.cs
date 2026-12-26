@@ -1,117 +1,72 @@
-using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.XR;
 
 /// <summary>
-/// FINAL POLISH V8: the new, simple intro (scene Intro_Cutscene). The corridor looks like the chess lobby of the Basilisk room (same materials, torches, floor).
-///   1. WALK    The player stands near the entrance and walks a few steps forward by themself (normal locomotion; in a headset they may also simply walk).
-///   2. TRIGGER When the head crosses the trigger plane (3.5 m ahead) a heavy stone slab comes down behind the player: a low grinding sound, the slab drops
-///              slowly and then heavily, a deep slam, a puff of dust.  The player's head and the XR camera are NEVER moved or turned: the sound, the dust
-///              and the darkness tell the story even if they keep looking forward.
-///   3. DARK    The corridor slowly darkens (lights, ambient light, torch glow and flames dim down; a faint ember glow stays so nothing flashes).
-///   4. LIGHT   The light slowly returns to the normal lobby lighting.
-///   5. START   GameFlow.StartGame(): fade out, load SnakeRoom (its lobby), fade in, and ONLY THEN the shared 10-minute timer starts (GameFlow does this, unchanged).
-/// Safety: the slab only falls when the player's head is more than 1.2 m in front of it (it can never close on the player; it stands 3.2 m behind the start point
-/// and the trigger is 3.5 m ahead of it). After the trigger, walking and teleporting are switched off (the head tracking is not touched). If the player never
-/// crosses the trigger, it fires by itself after 45 s so nobody is stuck. There are no puzzles in this scene, and the timer does not exist yet.
-/// Testing on a PC without a headset: W / A / S / D or the arrow keys walk the player forward (when no headset is active), T fires the trigger at once,
-/// Enter / Space skips the whole intro (development only).
+/// FINAL POLISH V9: the automatic first-person intro (scene Intro_Cutscene), about 7.5 seconds, with NO input from the player.
+/// The corridor is a copy of the REAL entrance lobby of the Basilisk room (same width 3.2 m, height 3.0 m, length 5.3 m, same materials, torches, banners, ribs, beams,
+/// white-stone doorframe), built by the installer with the lobby's own builder helpers.
+///
+/// The camera is moved by a real AnimationClip ("Intro_Cutscene", an Animator on the scene's root object): position, yaw, pitch and roll of the wrapper object
+/// "IntroCameraRig", which is the PARENT of the XR rig. Head tracking keeps working inside the wrapper (it only changes the rig's local pose), so the headset does not
+/// cancel the animation. The clip also drops the stone door. This script only adds what a clip cannot: sounds, dust, the torches going out, the darkening and the hand-over.
+///
+///   0.0 - 2.5 s  the camera walks a few steps forward by itself (footsteps, a little head bob)
+///   2.5 - 3.0 s  a sudden, heavy stone mechanism grinds BEHIND the player
+///   2.9 - 4.0 s  the view turns quickly backward (a small flinch first, a tiny overshoot)
+///   4.1 - 4.9 s the stone door falls from the ceiling slot, faster and faster, closing the passage the player came from
+///   4.9 s        the slam: deep boom, a puff of dust, a short shake
+///   5.2 - 6.4 s  the torches go out, the walls go dark, the screen goes completely black (the candles are NOT lit again in this scene)
+///   7.5 s        GameFlow.StartGame(): the real lobby of the Basilisk room, a short fade-in, and only then the 10-minute timer
+/// Skip (development): Enter or Space after the first second.
 /// </summary>
 public class IntroCutsceneController : MonoBehaviour
 {
     [Header("Filled in by the installer")]
     public Transform audioParent;
-    public Light mainLight;
-    public Transform[] torches;                 // each has children Flame and Glow (V8: the corridor's wall torches)
-    public Transform slab;                      // the stone slab, in its CLOSED position (it starts raised by slabRaise)
-    public float slabRaise = 4.4f;
-    public Transform doorwayPoint;              // centre of the doorway the slab closes (for the distance check and the sounds)
-    public Transform triggerPlane;              // the trigger: crossing its +z side fires the sequence
-    public Collider slabCollider;
+    public Transform cameraRig;                 // the animated wrapper that holds the XR rig
+    public Transform slab;                      // the stone door (animated by the clip)
+    public Transform doorwayPoint;              // centre of the doorway the door closes (sounds)
+    public GameObject[] torchObjects;           // each torch group (flame, halo, pool): switched off when the lights go out
     public GameObject dust;                     // a one-shot puff
-    public float length = 8f;                   // (kept for the installer's debug menus)
+    public float length = 7.5f;
 
-    // timing after the trigger (seconds)
-    const float GrindAt = 0.3f, FallStart = 0.6f, FallEnd = 2.8f;
-    const float DarkStart = 3.0f, DarkEnd = 4.6f, DarkHoldEnd = 5.5f, LightEnd = 7.6f, StartAt = 8.4f;
-    const float MinDark = 0.06f;
-    const float SafeDistance = 1.2f, AutoFireAfter = 45f, PcSpeed = 1.5f;
+    // timeline (seconds) - must match the clip made by the installer
+    const float Step1 = 0.45f, StepEvery = 0.55f, WalkEnd = 2.5f;
+    const float MechanismAt = 2.5f, DoorSound = 4.0f, ImpactAt = 4.9f;
+    const float OutAt = 5.2f, OutStagger = 0.18f, DarkEnd = 6.2f, BlackFadeAt = 5.9f;
 
-    static readonly Color Moon = new Color(0.5f, 0.57f, 0.98f);
-    static readonly Color Amb = new Color(0.13f, 0.14f, 0.21f);
-
-    enum Phase { Walk, Closing, Dark, Light, Finished }
-    Phase m_Phase = Phase.Walk;
-    float m_T, m_PhaseT, m_MainBase;
-    bool m_Started, m_Done, m_Slammed, m_Grind, m_Fired;
-    Color m_FogBase;
+    float m_T;
+    bool m_Mech, m_Door, m_Impact, m_Out, m_Done, m_Black;
+    int m_StepsDone;
+    readonly List<Renderer> m_Rends = new List<Renderer>();
+    readonly List<Color> m_Base = new List<Color>();
     MaterialPropertyBlock m_Mpb;
-    readonly List<Renderer> m_Glows = new List<Renderer>();
-    readonly List<Color> m_GlowBase = new List<Color>();
-    readonly Dictionary<Transform, Vector3> m_GlowScale = new Dictionary<Transform, Vector3>();
-    Vector3 m_SlabClosed;
+    float m_LastK = 1f;
 
     void Start()
     {
         m_Mpb = new MaterialPropertyBlock();
         GameFlow.PrepareMenuScene();
         var cam = Camera.main;
-        Debug.Log("[Intro V8] START scene=" + gameObject.scene.name + "  XR headset=" + XRSettings.isDeviceActive + "  torches=" + (torches != null ? torches.Length : 0)
-                  + "  slab=" + (slab != null) + "  trigger=" + (triggerPlane != null) + "  mainLight=" + (mainLight != null) + "  camera=" + (cam != null ? cam.name : "NONE"));
-        if (slab != null) m_SlabClosed = slab.localPosition;
-        if (mainLight != null) m_MainBase = mainLight.intensity;
-        m_FogBase = RenderSettings.fogColor;
-        CollectGlows();
-        PrepareInitialState();
-        m_Started = true;
-        if (ConsumeDebugFlag()) { m_Phase = Phase.Finished; m_Done = true; GameFlow.FadeIn(0.5f); Debug.Log("[Intro V8 DEBUG] frozen in the start state."); return; }
-
-        var parent = audioParent != null ? audioParent : transform;
-        var music = GameFlowAudio.Music("Music_Intro");
-        if (music != null) GameFlowAudio.Make(parent, "Music", music, true, 0.5f, false).Play();
-        GameFlow.FadeIn(1.2f);
-        Debug.Log("[Intro V8] The player may walk forward. The trigger is at corridor z " + (triggerPlane != null ? triggerPlane.position.z.ToString("0.0") : "?") + ". PC test: W/A/S/D walk, T = trigger, Enter/Space = skip.");
-    }
-
-    void CollectGlows()
-    {
-        m_Glows.Clear(); m_GlowBase.Clear();
-        if (torches == null) return;
-        foreach (var t in torches)
+        Debug.Log("[Intro V9] START scene=" + gameObject.scene.name + "  XR headset=" + XRSettings.isDeviceActive + "  rig wrapper=" + (cameraRig != null ? cameraRig.name : "MISSING") + "  slab=" + (slab != null)
+                  + "  torches=" + (torchObjects != null ? torchObjects.Length : 0) + "  camera=" + (cam != null ? cam.name : "NONE")
+                  + "  animator=" + (GetComponent<Animator>() != null && GetComponent<Animator>().runtimeAnimatorController != null));
+        if (ConsumeDebugFlag()) { m_Done = true; GameFlow.FadeIn(0.5f); Debug.Log("[Intro V9 DEBUG] frozen in the start state."); var a = GetComponent<Animator>(); if (a != null) a.enabled = false; return; }
+        DisableLocomotion();
+        foreach (var r in FindObjectsByType<Renderer>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
         {
-            if (t == null) continue;
-            foreach (var childName in new[] { "Glow", "Flame" })
-            {
-                var c = t.Find(childName);
-                if (c == null) continue;
-                foreach (var r in c.GetComponentsInChildren<Renderer>(true))
-                {
-                    var m = r.sharedMaterial;
-                    m_Glows.Add(r);
-                    m_GlowBase.Add(m != null && m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor") : Color.white);
-                }
-            }
-            var g = t.Find("Glow");
-            if (g != null) m_GlowScale[t] = g.localScale;
+            var m = r.sharedMaterial;
+            if (m == null || !m.HasProperty("_BaseColor") || r is ParticleSystemRenderer) continue;
+            if (cam != null && r.transform.IsChildOf(cam.transform.root)) continue;
+            m_Rends.Add(r); m_Base.Add(m.GetColor("_BaseColor"));
         }
-    }
-
-    void PrepareInitialState()
-    {
-        if (slab != null) { var p = m_SlabClosed; p.y += slabRaise; slab.localPosition = p; }
-        if (slabCollider != null) slabCollider.enabled = false;
         if (dust != null) dust.SetActive(false);
-        if (mainLight != null) { mainLight.color = Moon; mainLight.intensity = m_MainBase > 0f ? m_MainBase : 0.8f; }
-        RenderSettings.ambientLight = Amb;
-        SetDark(1f);
+        GameFlow.FadeIn(0.8f);
+        Debug.Log("[Intro V9] automatic cutscene: " + length.ToString("0.0") + " s, " + m_Rends.Count + " surfaces can be darkened. Enter / Space skips.");
     }
 
-    /// <summary>Kept for the installer's debug menu (Edit mode): nothing to change, the scene is in its start state.</summary>
-    public void ShowOpenState() { }
-
-    // ------------------------------------------------------------------ debug
 #if UNITY_EDITOR
     static bool ConsumeDebugFlag()
     {
@@ -123,8 +78,10 @@ public class IntroCutsceneController : MonoBehaviour
     static bool ConsumeDebugFlag() { return false; }
 #endif
 
-    // ------------------------------------------------------------------ locomotion
-    /// <summary>After the trigger the player must not walk, turn or teleport (the head tracking is not touched: nothing here moves or rotates the camera).</summary>
+    /// <summary>Kept for the installer's debug menu (Edit mode): nothing to change.</summary>
+    public void ShowOpenState() { }
+
+    /// <summary>No walking, turning or teleporting during the cutscene (the head tracking itself is not touched).</summary>
     void DisableLocomotion()
     {
         var off = new List<string>();
@@ -135,172 +92,92 @@ public class IntroCutsceneController : MonoBehaviour
             bool movement = n.EndsWith("Provider") && (n.Contains("Move") || n.Contains("Turn") || n.Contains("Teleport") || n.Contains("Climb") || n.Contains("Jump") || n.Contains("Locomotion"));
             if (movement || n == "LocomotionMediator" || n == "LocomotionSystem") { mb.enabled = false; off.Add(n); }
         }
-        Debug.Log("[Intro V8] locomotion switched off for the dark part: " + (off.Count > 0 ? string.Join(", ", off) : "(none found)"));
+        var cc = FindFirstObjectByType<CharacterController>();
+        if (cc != null && cc.enabled) { cc.enabled = false; off.Add("CharacterController"); }
+        Debug.Log("[Intro V9] input / locomotion switched off: " + (off.Count > 0 ? string.Join(", ", off) : "(none found)"));
     }
 
-    // ------------------------------------------------------------------ frame loop
     void Update()
     {
-        if (m_Done && m_Phase == Phase.Finished) return;
-        float dt = Time.deltaTime;
-        m_T += dt;
+        if (m_Done) return;
+        m_T += Time.deltaTime;
         var kb = Keyboard.current;
-        if (kb != null && m_T > 1.5f && (kb.enterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame)) { Debug.Log("[Intro V8] skipped by key"); Finish(); return; }
+        if (kb != null && m_T > 1f && (kb.enterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame)) { Debug.Log("[Intro V9] skipped by key"); Finish(); return; }
 
-        Flicker();
-        var cam = Camera.main;
-        switch (m_Phase)
+        // footsteps while the camera walks
+        while (m_StepsDone < 5 && m_T >= Step1 + m_StepsDone * StepEvery && m_T < WalkEnd + 0.1f)
         {
-            case Phase.Walk:
-                if (cam != null)
-                {
-                    PcWalk(cam, kb, dt);
-                    if (!m_Fired && CrossedTrigger(cam.transform.position)) Fire("the head crossed the trigger plane");
-                }
-                if (!m_Fired && kb != null && kb.tKey.wasPressedThisFrame) Fire("test key T");
-                if (!m_Fired && m_T > AutoFireAfter) Fire("45 s passed without crossing the trigger (safety net)");
-                break;
-            case Phase.Closing:
-                m_PhaseT += dt;
-                TickClosing(cam);
-                break;
-            case Phase.Dark:
-            case Phase.Light:
-                m_PhaseT += dt;
-                TickLight();
-                break;
+            var cam = Camera.main;
+            PlayAt(GameFlowAudio.Footstep(), cam != null ? cam.transform.position + Vector3.down * 1.4f : transform.position, 0.45f, Random.Range(0.92f, 1.05f), 0.3f);
+            m_StepsDone++;
         }
-    }
-
-    bool CrossedTrigger(Vector3 head)
-    {
-        if (triggerPlane == null) return false;
-        Vector3 lp = triggerPlane.InverseTransformPoint(head);
-        return lp.z >= 0f;
-    }
-
-    /// <summary>PC without a headset: W/A/S/D or the arrows move the player (only the XR origin's position; never the camera's rotation).</summary>
-    void PcWalk(Camera cam, Keyboard kb, float dt)
-    {
-        if (kb == null || XRSettings.isDeviceActive) return;
-        float f = (kb.wKey.isPressed || kb.upArrowKey.isPressed ? 1f : 0f) - (kb.sKey.isPressed || kb.downArrowKey.isPressed ? 1f : 0f);
-        float r = (kb.dKey.isPressed ? 1f : 0f) - (kb.aKey.isPressed ? 1f : 0f);
-        if (Mathf.Approximately(f, 0f) && Mathf.Approximately(r, 0f)) return;
-        Transform rig = cam.transform.root;
-        Vector3 fwd = cam.transform.forward; fwd.y = 0f; if (fwd.sqrMagnitude < 1e-4f) fwd = rig.forward; fwd.Normalize();
-        Vector3 right = Vector3.Cross(Vector3.up, fwd);
-        Vector3 step = (fwd * f + right * r).normalized * PcSpeed * dt;
-        Vector3 next = rig.position + step;
-        if (triggerPlane != null)                                  // stay inside the corridor: never out of its walls, never past the far door
+        if (!m_Mech && m_T >= MechanismAt)
         {
-            Vector3 lp = triggerPlane.InverseTransformPoint(next);
-            if (Mathf.Abs(lp.x) > 1.9f || lp.z > 8.5f) return;
-            if (doorwayPoint != null && Vector3.Dot(next - doorwayPoint.position, triggerPlane.forward) < 1.0f) return;
+            m_Mech = true;
+            PlayAt(GameFlowAudio.StoneGrind(), BehindPoint(), 1f, 0.62f, 0.8f);
+            PlayAt(GameFlowAudio.Gate(), BehindPoint(), 0.7f, 0.8f, 0.8f);
+            Haptic(0.25f, 0.4f);
+            Debug.Log("[Intro V9 t=" + m_T.ToString("0.0") + "] a heavy stone mechanism starts behind the player");
         }
-        rig.position = next;
-    }
-
-    void Fire(string why)
-    {
-        if (m_Fired) return;
-        m_Fired = true;
-        Debug.Log("[Intro V8 t=" + m_T.ToString("0.0") + "] TRIGGER: " + why + ". The stone slab closes behind the player.");
-        DisableLocomotion();
-        m_Phase = Phase.Closing;
-        m_PhaseT = 0f;
-    }
-
-    void TickClosing(Camera cam)
-    {
-        // the slab never closes on the player: it waits while the head is nearer than SafeDistance (this cannot happen with the real distances; it is a safety net)
-        if (m_PhaseT >= FallStart && !m_Slammed && cam != null && doorwayPoint != null && triggerPlane != null)
+        if (!m_Door && m_T >= DoorSound)
         {
-            float ahead = Vector3.Dot(cam.transform.position - doorwayPoint.position, triggerPlane.forward);
-            if (ahead < SafeDistance) { m_PhaseT = FallStart; return; }
+            m_Door = true;
+            PlayAt(GameFlowAudio.StoneGrind(), BehindPoint(), 1f, 0.85f, 0.8f);
+            Debug.Log("[Intro V9 t=" + m_T.ToString("0.0") + "] the stone door starts to fall (the player is facing it)");
         }
-        if (!m_Grind && m_PhaseT >= GrindAt)
+        if (!m_Impact && m_T >= ImpactAt)
         {
-            m_Grind = true;
-            var at = doorwayPoint != null ? doorwayPoint.position : transform.position;
-            PlayAt(GameFlowAudio.StoneGrind(), at + Vector3.up * 1.2f, 1f, 0.8f);
-            Debug.Log("[Intro V8] the stone slab starts to grind down");
-        }
-        if (slab != null)
-        {
-            float u = Mathf.Clamp01((m_PhaseT - FallStart) / (FallEnd - FallStart));
-            float e = Mathf.Pow(u, 2.4f);                           // slow at first, heavy at the end
-            var p = m_SlabClosed; p.y += slabRaise * (1f - e);
-            slab.localPosition = p;
-            if (u > 0.02f && slabCollider != null && !slabCollider.enabled) slabCollider.enabled = true;
-        }
-        if (!m_Slammed && m_PhaseT >= FallEnd)
-        {
-            m_Slammed = true;
-            if (slab != null) slab.localPosition = m_SlabClosed;
-            var at = doorwayPoint != null ? doorwayPoint.position : transform.position;
-            PlayAt(GameFlowAudio.Slam(), at + Vector3.up * 1.0f, 1f, 1f);
+            m_Impact = true;
+            PlayAt(GameFlowAudio.Slam(), BehindPoint(), 1f, 0.72f, 0.7f);
+            PlayAt(GameFlowAudio.Thud(), BehindPoint(), 0.8f, 0.6f, 0.7f);
             if (dust != null) { dust.SetActive(false); dust.SetActive(true); }
-            Haptic(0.7f, 0.25f);
-            Debug.Log("[Intro V8] SLAM: the slab is closed. Now the corridor darkens.");
+            Haptic(0.9f, 0.35f);
+            Debug.Log("[Intro V9 t=" + m_T.ToString("0.0") + "] SLAM: the door hit the floor (dust, shake)");
         }
-        if (m_Slammed && m_PhaseT >= DarkStart) { m_Phase = Phase.Dark; }
+        if (m_T >= OutAt)
+        {
+            if (torchObjects != null)
+                for (int i = 0; i < torchObjects.Length; i++)
+                    if (torchObjects[i] != null && torchObjects[i].activeSelf && m_T >= OutAt + i * OutStagger) torchObjects[i].SetActive(false);
+            if (!m_Out) { m_Out = true; Debug.Log("[Intro V9 t=" + m_T.ToString("0.0") + "] the lights go out (the candles stay out: they are never lit again in this scene)"); }
+            SetDark(Mathf.Lerp(1f, 0.0f, Smooth(Mathf.Clamp01((m_T - OutAt) / (DarkEnd - OutAt)))));
+        }
+        if (!m_Black && m_T >= BlackFadeAt)
+        {
+            m_Black = true;
+            GameFlow.FadeOut(0.6f);                       // completely black, from here straight into the real lobby
+            Debug.Log("[Intro V9 t=" + m_T.ToString("0.0") + "] screen goes completely black");
+        }
+        if (m_T >= length) Finish();
     }
 
-    void TickLight()
-    {
-        float t = m_PhaseT;
-        float k;
-        if (t < DarkEnd) k = Mathf.Lerp(1f, MinDark, Smooth(Ramp(t, DarkStart, DarkEnd)));
-        else if (t < DarkHoldEnd) k = MinDark;
-        else k = Mathf.Lerp(MinDark, 1f, Smooth(Ramp(t, DarkHoldEnd, LightEnd)));
-        if (t >= DarkHoldEnd && m_Phase == Phase.Dark) { m_Phase = Phase.Light; Debug.Log("[Intro V8] the light returns slowly"); }
-        SetDark(k);
-        if (t >= StartAt) Finish();
-    }
-
-    static float Ramp(float t, float a, float b) { return Mathf.Clamp01((t - a) / (b - a)); }
+    Vector3 BehindPoint() { return doorwayPoint != null ? doorwayPoint.position : transform.position; }
     static float Smooth(float u) { return u * u * (3f - 2f * u); }
 
-    /// <summary>k = 1: the normal lobby lighting; k near 0: nearly dark (a faint ember glow of the torches stays).</summary>
+    /// <summary>k = 1: the normal lobby look; 0: black. (The lobby's own shader ignores scene lights, so the tint of every surface is scaled.)</summary>
     void SetDark(float k)
     {
-        if (mainLight != null) mainLight.intensity = (m_MainBase > 0f ? m_MainBase : 0.8f) * k;
-        RenderSettings.ambientLight = Amb * k;
-        RenderSettings.fogColor = m_FogBase * Mathf.Lerp(0.2f, 1f, k);
-        float glow = Mathf.Lerp(0.12f, 1f, k);
-        for (int i = 0; i < m_Glows.Count; i++)
+        if (Mathf.Abs(k - m_LastK) < 0.004f) return;
+        m_LastK = k;
+        for (int i = 0; i < m_Rends.Count; i++)
         {
-            var r = m_Glows[i];
+            var r = m_Rends[i];
             if (r == null) continue;
             r.GetPropertyBlock(m_Mpb);
-            var c = m_GlowBase[i];
-            m_Mpb.SetColor("_BaseColor", new Color(c.r * glow, c.g * glow, c.b * glow, c.a * glow));
+            var c = m_Base[i];
+            m_Mpb.SetColor("_BaseColor", new Color(c.r * k, c.g * k, c.b * k, c.a));
             r.SetPropertyBlock(m_Mpb);
         }
     }
 
-    void Flicker()
-    {
-        if (torches == null) return;
-        float t = Time.time;
-        for (int i = 0; i < torches.Length; i++)
-        {
-            var tr = torches[i];
-            if (tr == null || !m_GlowScale.ContainsKey(tr)) continue;
-            var g = tr.Find("Glow");
-            if (g != null && g.gameObject.activeSelf) g.localScale = m_GlowScale[tr] * (1f + 0.05f * Mathf.Sin(t * 9f + i * 1.7f));
-        }
-    }
-
-    // ------------------------------------------------------------------ sound and touch
-    void PlayAt(AudioClip clip, Vector3 pos, float volume, float pitch)
+    void PlayAt(AudioClip clip, Vector3 pos, float volume, float pitch, float spatial)
     {
         if (clip == null) return;
         var go = new GameObject("Sfx_" + clip.name);
         go.transform.SetParent(audioParent != null ? audioParent : transform, false);
         go.transform.position = pos;
         var s = go.AddComponent<AudioSource>();
-        s.clip = clip; s.volume = volume; s.spatialBlend = 0.7f; s.minDistance = 3f; s.maxDistance = 30f; s.rolloffMode = AudioRolloffMode.Linear;
+        s.clip = clip; s.volume = volume; s.spatialBlend = spatial; s.minDistance = 3f; s.maxDistance = 30f; s.rolloffMode = AudioRolloffMode.Linear;
         s.pitch = pitch;
         SalazarBus.Route(s, SalazarBus.Bus.Sfx);
         s.Play();
@@ -316,17 +193,14 @@ public class IntroCutsceneController : MonoBehaviour
         }
     }
 
-    // ------------------------------------------------------------------ end
-    /// <summary>Called at the end of the sequence (and by Enter / Space for development): hands over to GameFlow, which loads the room and starts the timer after the fade-in.</summary>
+    /// <summary>Animation event at the end of the clip (and Enter / Space for development): hands over to GameFlow, which loads the real lobby, fades in and then starts the timer.</summary>
     public void OnCutsceneEnd() { Finish(); }
 
     void Finish()
     {
         if (m_Done) return;
         m_Done = true;
-        m_Phase = Phase.Finished;
-        SetDark(1f);
-        Debug.Log("[Intro V8] END -> GameFlow.StartGame() (fade out, load SnakeRoom, fade in, then the 10-minute timer starts)");
+        Debug.Log("[Intro V9] END at t=" + m_T.ToString("0.0") + " -> GameFlow.StartGame() (the real lobby, a short fade-in, then the 10-minute timer). The timer was NOT started before this point.");
         GameFlow.StartGame();
     }
 }

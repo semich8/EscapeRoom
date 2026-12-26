@@ -79,18 +79,51 @@ public static partial class SalazarInstaller
         var ics = InScene<IntroCutsceneController>(sc);
         if (ics.Length != 1) { Debug.LogError("[Salazar] VERIFY FLOW: the Intro scene needs exactly one IntroCutsceneController (found " + ics.Length + ")."); problems++; return; }
         var ic = ics[0];
-        if (ic.slab == null || ic.triggerPlane == null || ic.doorwayPoint == null || ic.slabCollider == null || ic.mainLight == null || ic.dust == null)
-        { Debug.LogError("[Salazar] VERIFY FLOW: the intro controller is missing the slab, the trigger, the doorway, the slab collider, the light or the dust. Run Install All."); problems++; return; }
-        if (ic.torches == null || ic.torches.Length < 6) { Debug.LogError("[Salazar] VERIFY FLOW: the intro corridor has too few torches."); problems++; }
-        float gap = ic.triggerPlane.position.z - ic.doorwayPoint.position.z;
-        if (gap < 4f) { Debug.LogError("[Salazar] VERIFY FLOW: the trigger is only " + gap.ToString("0.0") + " m in front of the doorway (the slab could close on the player)."); problems++; }
-        else Debug.Log("[Salazar] VERIFY FLOW: intro: trigger " + gap.ToString("0.0") + " m in front of the doorway the slab closes (the player starts 3.0 m in front of it).");
-        foreach (var old in new[] { "LightBall", "Passage", "SecretSlab", "PassageGlow" })
+        if (ic.slab == null || ic.cameraRig == null || ic.doorwayPoint == null || ic.dust == null || ic.torchObjects == null || ic.torchObjects.Length < 2)
+        { Debug.LogError("[Salazar] VERIFY FLOW (V9): the intro controller is missing the door, the camera wrapper, the doorway, the dust or the torches. Run Install All."); problems++; return; }
+        var anim = ic.GetComponent<Animator>();
+        if (anim == null || anim.runtimeAnimatorController == null) { Debug.LogError("[Salazar] VERIFY FLOW (V9): the intro has no Animator with a controller on its root object."); problems++; }
+        else
+        {
+            var clips = anim.runtimeAnimatorController.animationClips;
+            AnimationClip main = null;
+            foreach (var c in clips) if (c != null && c.name == "Intro_Cutscene") main = c;
+            if (main == null) { Debug.LogError("[Salazar] VERIFY FLOW (V9): the Animator has no clip \"Intro_Cutscene\"."); problems++; }
+            else
+            {
+                string camPath = UnityEditor.AnimationUtility.CalculateTransformPath(ic.cameraRig, ic.transform);
+                string slabPath = UnityEditor.AnimationUtility.CalculateTransformPath(ic.slab, ic.transform);
+                bool posZ = false, yaw = false, slabY = false;
+                foreach (var bnd in UnityEditor.AnimationUtility.GetCurveBindings(main))
+                {
+                    if (bnd.path == camPath && bnd.propertyName == "m_LocalPosition.z") posZ = true;
+                    if (bnd.path == camPath && bnd.propertyName == "localEulerAnglesRaw.y") yaw = true;
+                    if (bnd.path == slabPath && bnd.propertyName == "m_LocalPosition.y") slabY = true;
+                }
+                if (!posZ || !yaw || !slabY) { Debug.LogError("[Salazar] VERIFY FLOW (V9): the intro clip lacks a real curve (camera position " + posZ + ", camera yaw " + yaw + ", door height " + slabY + ")."); problems++; }
+                else Debug.Log("[Salazar] VERIFY FLOW (V9): intro clip " + main.length.ToString("0.0") + " s with real curves for the camera's position and yaw and for the door's fall.");
+                if (main.length < 7f || main.length > 9f) { Debug.LogError("[Salazar] VERIFY FLOW (V9): the intro lasts " + main.length.ToString("0.0") + " s (it should be 7 - 9 s)."); problems++; }
+            }
+        }
+        if (ic.cameraRig.GetComponentInChildren<Camera>(true) == null) { Debug.LogError("[Salazar] VERIFY FLOW (V9): the XR rig (camera) is not inside the animated wrapper \"IntroCameraRig\": the animation would not move the view."); problems++; }
+        // the corridor must be as wide as the real lobby (3.2 m between the walls)
+        Transform wl = null, wr = null;
+        foreach (var tr in InScene<Transform>(sc)) { if (tr.name == "WallL") wl = tr; else if (tr.name == "WallR") wr = tr; }
+        if (wl == null || wr == null) { Debug.LogError("[Salazar] VERIFY FLOW (V9): the intro corridor walls are missing."); problems++; }
+        else
+        {
+            var cl = wl.GetComponent<BoxCollider>(); var cr = wr.GetComponent<BoxCollider>();
+            if (cl == null || cr == null) { Debug.LogError("[Salazar] VERIFY FLOW (V9): the intro walls have no box colliders to measure."); problems++; }
+            else
+            {
+                float inner = (wr.position.x - cr.size.x * 0.5f) - (wl.position.x + cl.size.x * 0.5f);
+                if (Mathf.Abs(inner - 3.2f) > 0.05f) { Debug.LogError("[Salazar] VERIFY FLOW (V9): the intro corridor is " + inner.ToString("0.00") + " m wide inside; the real lobby is 3.2 m. Run Install All."); problems++; }
+                else Debug.Log("[Salazar] VERIFY FLOW (V9): intro corridor interior width " + inner.ToString("0.00") + " m = the real lobby's 3.2 m.");
+            }
+        }
+        foreach (var old in new[] { "LightBall", "Passage", "SecretSlab", "PassageGlow", "IntroTrigger", "Alcove" })
             foreach (var tr in InScene<Transform>(sc))
-                if (tr.name == old) { Debug.LogError("[Salazar] VERIFY FLOW: the old intro object \"" + old + "\" is still in the Intro scene (yellow strip / glowing ball / opening wall). Run Install All."); problems++; break; }
-        if (InScene<Camera>(sc).Length < 1) { Debug.LogError("[Salazar] VERIFY FLOW: the Intro scene has no camera (XR rig)."); problems++; }
-        var slabCol = ic.slabCollider;
-        if (slabCol != null && slabCol.gameObject != ic.slab.gameObject) { Debug.LogError("[Salazar] VERIFY FLOW: the slab's collider is not on the slab."); problems++; }
+                if (tr.name == old) { Debug.LogError("[Salazar] VERIFY FLOW: the old intro object \"" + old + "\" is still in the Intro scene. Run Install All."); problems++; break; }
     }
 
     /// <summary>V8: the two candles next to the picture frame stand symmetrically (same height, same distance) and none is in front of the picture.</summary>
@@ -117,5 +150,12 @@ public static partial class SalazarInstaller
     {
         if (typeof(SalazarAbyss).GetField("msgHint") != null) { Debug.LogError("[Salazar] VERIFY: the removed teleport instruction (msgHint, \"הרצפה קרסה...\") still exists in SalazarAbyss."); problems++; }
         else Debug.Log("[Salazar] VERIFY: the message \"הרצפה קרסה! דחפו את הג'ויסטיק...\" is gone from the code; \"אבני המעבר הקסומות...\" stays.");
+        // V9 read-only facts
+        string[] fields = { "lobbyMusic", "basiliskEncounterMusic", "postBasiliskMusic", "corridorAndAbyssMusic", "treasureMusic", "successMusic", "failureMusic" };
+        foreach (var f in fields)
+            if (typeof(SalazarMusicSettings).GetField(f) == null) { Debug.LogError("[Salazar] VERIFY (V9): the music settings have no field \"" + f + "\"."); problems++; }
+        Debug.Log("[Salazar] VERIFY (V9): music settings fields (Lobby, Basilisk Encounter, Post Basilisk, Corridor And Abyss, Treasure, Success, Failure): present. Nothing is synthesized any more.");
+        if (typeof(SalazarWheel).GetMethod("StateLine") == null) { Debug.LogError("[Salazar] VERIFY (V9): the wheel's diagnostic (StateLine) is missing."); problems++; }
+        else Debug.Log("[Salazar] VERIFY (V9): the wheel connects its hinge to a kinematic axle at run time (root-cause fix for P) and logs its state when P is pressed.");
     }
 }

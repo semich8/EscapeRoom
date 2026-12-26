@@ -86,7 +86,7 @@ public static partial class SalazarInstaller
         var so = ScriptableObject.CreateInstance<SalazarMusicSettings>();
         AssetDatabase.CreateAsset(so, MusicSettingsPath);
         AssetDatabase.SaveAssets();
-        Debug.Log(Tag + " AUDIO: created " + MusicSettingsPath + " (two empty fields: Basilisk Music, Treasure Music; empty = the built-in music).");
+        Debug.Log(Tag + " AUDIO: created " + MusicSettingsPath + " (seven empty fields: Lobby, Basilisk Encounter, Post Basilisk, Corridor And Abyss, Treasure, Success, Failure; empty = the previous piece continues).");
     }
 
     static void BuildAudio(Transform root)
@@ -100,6 +100,8 @@ public static partial class SalazarInstaller
         amb.fireSpots = new[] { new Vector3(29.5f, 1.9f, 1.2f), new Vector3(29.5f, 1.9f, 6.8f), new Vector3(34.5f, 1.9f, 1.2f), new Vector3(34.5f, 1.9f, 6.8f) };
     }
 
+    static string Nm(AudioClip c) { return c != null ? c.name : "(empty)"; }
+
     static void VerifyAudio(ref int problems)
     {
         int before = problems;
@@ -109,13 +111,17 @@ public static partial class SalazarInstaller
         else Debug.Log("[Salazar] VERIFY AUDIO: mixer with Music, Ambience, SFX, UI groups found (Resources/SalazarAudio).");
         var ms = AssetDatabase.LoadAssetAtPath<SalazarMusicSettings>(MusicSettingsPath);
         if (ms == null) { Debug.LogError("[Salazar] VERIFY AUDIO: the music settings asset " + MusicSettingsPath + " is missing. Run Install All."); problems++; }
-        else Debug.Log("[Salazar] VERIFY AUDIO: music settings: Basilisk Music = " + (ms.basiliskMusic != null ? ms.basiliskMusic.name : "(empty: built-in fallback)") + ", Treasure Music = " + (ms.treasureMusic != null ? ms.treasureMusic.name : "(empty: built-in fallback)") + ".");
+        else
+        {
+            Debug.Log("[Salazar] VERIFY AUDIO: music settings (your pieces; empty = the previous piece continues): Lobby=" + Nm(ms.lobbyMusic) + ", Basilisk Encounter=" + Nm(ms.basiliskEncounterMusic) + ", Post Basilisk=" + Nm(ms.postBasiliskMusic)
+                      + ", Corridor And Abyss=" + Nm(ms.corridorAndAbyssMusic) + ", Treasure=" + Nm(ms.treasureMusic) + ", Success=" + Nm(ms.successMusic) + ", Failure=" + Nm(ms.failureMusic) + ".");
+        }
         var amb = UnityEngine.Object.FindFirstObjectByType<SalazarAmbience>(FindObjectsInactive.Include);
         if (amb == null) { Debug.LogError("[Salazar] VERIFY AUDIO: SalazarAmbience (kept empty since V6) is not in the scene."); problems++; }
         string[] files = Directory.Exists(MixerFolder) ? Directory.GetFiles(MixerFolder) : new string[0];
         int real = 0;
         foreach (var f in files) { string e = Path.GetExtension(f).ToLowerInvariant(); if (e == ".wav" || e == ".mp3" || e == ".ogg") real++; }
-        Debug.Log("[Salazar] VERIFY AUDIO: real recordings in Resources/SalazarAudio: " + real + " (0 = all sounds and the music are synthesized, nothing was added by the installer).");
+        Debug.Log("[Salazar] VERIFY AUDIO: real recordings in Resources/SalazarAudio: " + real + " (sound effects are synthesized unless a recording with the same name is there; the MUSIC is only what you choose in the music settings).");
         if (problems == before) Debug.Log("[Salazar] VERIFY AUDIO: OK.");
     }
 }

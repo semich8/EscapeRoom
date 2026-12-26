@@ -17,22 +17,13 @@ using UnityEngine.InputSystem;
 ///    and, while the grip is held, the shield aims (the snake's own light logic turns it towards where the controller points). No second Leviosa is needed.
 /// While a hand holds it the wand's trigger is off (SalazarHold). The grab is on only while the shield is lifted, or while it stands in the socket.
 /// </summary>
-/// <summary>Keeps this object's world scale at 1 whatever its parent's scale is (used by the shield's handle).</summary>
-public class SalazarCounterScale : MonoBehaviour
-{
-    void LateUpdate()
-    {
-        var p = transform.parent;
-        if (p == null) return;
-        Vector3 ls = p.lossyScale;
-        transform.localScale = new Vector3(1f / Mathf.Max(0.0001f, Mathf.Abs(ls.x)), 1f / Mathf.Max(0.0001f, Mathf.Abs(ls.y)), 1f / Mathf.Max(0.0001f, Mathf.Abs(ls.z)));
-    }
-}
-
 public class SalazarShieldGrab : MonoBehaviour
 {
     public ShieldTarget shield;
     public XRGrabInteractable grab;
+    [Tooltip("V9: the grip bar in front of the pedestal (a hand holds it to aim the placed shield).")]
+    public XRGrabInteractable aimGrab;
+    public Transform gripBar;
     public XRSocketInteractor socket;
     public string msgGrip = "אחזו במגן בלחצן האחיזה והניחו אותו על המעמד המואר.";
     public string msgAimGrip = "אחזו בידית המגן בלחצן האחיזה והזיזו את היד כדי לכוון את האור אל עיני הבסיליסק.";
@@ -63,6 +54,12 @@ public class SalazarShieldGrab : MonoBehaviour
             grab.selectEntered.AddListener(a => GripBegin());
             grab.selectExited.AddListener(a => HandOut());
             grab.enabled = false;
+        }
+        if (aimGrab != null)
+        {
+            aimGrab.selectEntered.AddListener(a => { if (shield != null && shield.IsPlaced) { Debug.Log("[Salazar] SHIELD GRIP BAR: a hand took hold; aiming starts."); GripBegin(); } });
+            aimGrab.selectExited.AddListener(a => { Debug.Log("[Salazar] SHIELD GRIP BAR: the hand let go; the shield stays on the pedestal."); HandOut(); });
+            aimGrab.enabled = false;
         }
         if (socket != null)
         {
@@ -154,13 +151,10 @@ public class SalazarShieldGrab : MonoBehaviour
         shield.handPlacement = HandMode;
         if (!m_TextsSet) SetVrTexts();
         SyncHints();
-        // V7: the handle appears on the rim only when the shield stands on the pedestal (after its landing); before that it is hidden
-        // V8 root cause: the old condition also asked for m_Locked (set only when the shield was put into the socket BY HAND in a headset) and for the landing hint to be done.
-        // On the PC (and whenever the shield lands without the hand socket) m_Locked was never true, so the handle stayed hidden for ever. Now: visible as soon as the shield stands on the pedestal.
-        bool handleWanted = shield.IsPlaced;
-        var handleT = transform.Find("SalazarShieldHandle");
-        if (handleT != null && handleT.gameObject.activeSelf != handleWanted) handleT.gameObject.SetActive(handleWanted);
-        if (handleWanted) { if (!m_HandleDone) PlaceHandle(); } else m_HandleDone = false;
+        // V9: the grip bar (a child of the alcove, never of the scaled shield) is shown as soon as the shield stands on the pedestal and is put in place once per landing
+        bool barWanted = shield.IsPlaced && gripBar != null;
+        if (gripBar != null && gripBar.gameObject.activeSelf != barWanted) gripBar.gameObject.SetActive(barWanted);
+        if (barWanted) { if (!m_HandleDone) PlaceBar(); } else m_HandleDone = false;
         if (shield.IsPlaced) m_SawPlaced = true;
         if (m_Locked && m_SawPlaced && !shield.IsPlaced) { m_Locked = false; m_SawPlaced = false; }      // the room was reset
         bool carryWant = shield.IsCarried && !shield.IsPlaced && !m_Locked;
@@ -170,14 +164,20 @@ public class SalazarShieldGrab : MonoBehaviour
         if (!carryWant) m_LiftedAt = -1f;
         if (aimWant && m_PlacedAt < 0f) { m_PlacedAt = Time.time; m_AimHinted = false; }
         if (!aimWant) m_PlacedAt = -1f;
-        if (grab.enabled != want || m_PlacedMode != aimWant)
+        if (aimGrab != null && aimGrab.enabled != aimWant)
         {
-            if (!want && m_Holders > 0) { m_Holders = 0; SalazarHold.End(); shield.gripHeld = false; shield.ManualAim(false); }
-            m_PlacedMode = aimWant;
-            // carried: the hand moves the shield.  placed: the grab never moves it (it stays in the socket; the snake's light logic turns it)
-            grab.trackPosition = !aimWant;
-            grab.trackRotation = !aimWant;
-            grab.enabled = want;
+            if (!aimWant && m_Holders > 0 && aimGrab.isSelected) { m_Holders = 0; SalazarHold.End(); shield.ManualAim(false); }
+            aimGrab.enabled = aimWant;
+            Debug.Log("[Salazar] SHIELD GRIP BAR: " + (aimWant ? "ready (a hand may hold it)" : "off") + ". layers=" + (int)aimGrab.interactionLayers + " colliders=" + aimGrab.colliders.Count);
+        }
+        bool carryOnly = carryWant;
+        if (grab.enabled != carryOnly)
+        {
+            if (!carryOnly && m_Holders > 0 && grab.isSelected) { m_Holders = 0; SalazarHold.End(); shield.gripHeld = false; }
+            m_PlacedMode = false;
+            grab.trackPosition = true;                  // carried: the hand moves the shield
+            grab.trackRotation = true;
+            grab.enabled = carryOnly;
         }
         if (socket != null) socket.socketActive = carryWant;
         if (carryWant && !m_Hinted && m_Holders == 0 && Time.time - m_LiftedAt > hintAfterSeconds)
@@ -216,62 +216,21 @@ public class SalazarShieldGrab : MonoBehaviour
     bool m_HandleDone;
 
     /// <summary>
-    /// V7: puts the U handle on the TRUE outer rim of the PLACED shield: its right narrow side as the player sees the shield, a little above the middle (the shield narrows
-    /// towards the bottom). Everything comes from the shield's real mesh (oriented bounds in its own space, so rotation and scale count). The thinnest axis is the face
-    /// normal; of the two other axes the one that is horizontal in the world is the side axis; the sign is chosen with the viewer's right hand
-    /// (the viewer stands on the face side, i.e. towards the middle of the room). The U lies in the face plane and sticks out beyond the rim.
+    /// V9: puts the grip bar in front of the pedestal, on the side that faces the middle of the room: 30 cm in front of the shield's centre and 22 cm below it
+    /// (just above the pedestal's top plate), lying horizontally across the viewer's line of sight. Done once per landing.
     /// </summary>
-    void PlaceHandle()
+    void PlaceBar()
     {
-        var handle = transform.Find("SalazarShieldHandle");
-        if (handle == null || shield == null) return;
-        // 1. the shield's own solid parts in its local space (no beam, halo, glow, particles, or the handle itself)
-        bool any = false;
-        Bounds lb = new Bounds(Vector3.zero, Vector3.zero);
-        foreach (var mf in GetComponentsInChildren<MeshFilter>(true))
-        {
-            if (mf.sharedMesh == null || mf.transform.IsChildOf(handle)) continue;
-            var mr = mf.GetComponent<MeshRenderer>();
-            if (mr == null || !mr.enabled) continue;
-            string n = mf.name.ToLowerInvariant();
-            if (n.Contains("beam") || n.Contains("halo") || n.Contains("glow") || n.Contains("ray") || n.Contains("light") || n.Contains("aim")) continue;
-            Bounds mb = mf.sharedMesh.bounds;
-            for (int c = 0; c < 8; c++)
-            {
-                Vector3 corner = mb.center + Vector3.Scale(mb.extents, new Vector3((c & 1) == 0 ? -1f : 1f, (c & 2) == 0 ? -1f : 1f, (c & 4) == 0 ? -1f : 1f));
-                Vector3 lp = transform.InverseTransformPoint(mf.transform.TransformPoint(corner));
-                if (!any) { lb = new Bounds(lp, Vector3.zero); any = true; } else lb.Encapsulate(lp);
-            }
-        }
-        if (!any) { Debug.LogWarning("[Salazar] SHIELD HANDLE: no shield mesh found; the handle stays where it is."); m_HandleDone = true; return; }
-        Vector3 ext = lb.extents;
-        int nAxis = 0;                                                            // the face normal = the thinnest local axis
-        float scaleX = Mathf.Abs(transform.lossyScale.x), scaleY = Mathf.Abs(transform.lossyScale.y), scaleZ = Mathf.Abs(transform.lossyScale.z);
-        float[] worldExt = { ext.x * scaleX, ext.y * scaleY, ext.z * scaleZ };
-        for (int k = 1; k < 3; k++) if (worldExt[k] < worldExt[nAxis]) nAxis = k;
-        Vector3[] axes = { Vector3.right, Vector3.up, Vector3.forward };
-        int a1 = (nAxis + 1) % 3, a2 = (nAxis + 2) % 3;
-        Vector3 w1 = transform.TransformDirection(axes[a1]).normalized, w2 = transform.TransformDirection(axes[a2]).normalized;
-        int vAxis = Mathf.Abs(Vector3.Dot(w1, Vector3.up)) >= Mathf.Abs(Vector3.Dot(w2, Vector3.up)) ? a1 : a2;     // vertical in the world
-        int hAxis = vAxis == a1 ? a2 : a1;                                                                         // horizontal in the world
-        // 2. which way is the viewer: from the shield towards the middle of the room
+        if (gripBar == null || shield == null || shield.placePoint == null) return;
         var room = SnakeRoomController.Current;
-        Vector3 target = room != null ? room.transform.position + Vector3.up * room.roomCenterHeight : (Camera.main != null ? Camera.main.transform.position : transform.position + Vector3.forward);
-        Vector3 nWorld = transform.TransformDirection(axes[nAxis]).normalized;
-        if (Vector3.Dot(nWorld, target - transform.position) < 0f) nWorld = -nWorld;
-        Vector3 right = Vector3.Cross(Vector3.up, -nWorld).normalized;                  // the viewer looks along -nWorld; his right hand
-        Vector3 hWorld = transform.TransformDirection(axes[hAxis]).normalized;
-        Vector3 dWorld = hWorld * (Vector3.Dot(hWorld, right) >= 0f ? 1f : -1f);                                                // from the middle towards the right rim
-        // 3. the rim point in the shield's own space: the middle, out to the right rim, a little above the middle
-        Vector3 local = lb.center;
-        local[hAxis] += SignOf(dWorld, transform.TransformDirection(axes[hAxis])) * ext[hAxis] * 0.97f;       // out to the right rim (in the shield's own units)
-        local[vAxis] += SignOf(Vector3.up, transform.TransformDirection(axes[vAxis])) * ext[vAxis] * 0.12f;    // a little above the middle
-        Vector3 rimPoint = transform.TransformPoint(local);
-        handle.position = rimPoint;
-        Vector3 fwd = Vector3.Cross(dWorld, nWorld).normalized;
-        handle.rotation = Quaternion.LookRotation(fwd, nWorld);                        // handle +x = dWorld (away from the rim), +y = face normal
+        Vector3 centre = room != null ? room.transform.position : (Camera.main != null ? Camera.main.transform.position : shield.placePoint.position + Vector3.right);
+        Vector3 toRoom = centre - shield.placePoint.position; toRoom.y = 0f;
+        if (toRoom.sqrMagnitude < 0.01f) toRoom = Vector3.right;
+        toRoom.Normalize();
+        gripBar.position = shield.placePoint.position + toRoom * 0.30f + Vector3.down * 0.22f;
+        gripBar.rotation = Quaternion.LookRotation(toRoom, Vector3.up);              // local x = horizontal, across the line of sight
         m_HandleDone = true;
-        Debug.Log("[Salazar] SHIELD HANDLE placed on the outer rim at " + rimPoint.ToString("0.00") + ": normal axis " + nAxis + ", side axis " + hAxis + ", outwards " + dWorld.ToString("0.00") + ", shield extents (world) " + worldExt[0].ToString("0.00") + "/" + worldExt[1].ToString("0.00") + "/" + worldExt[2].ToString("0.00") + ".");
+        Debug.Log("[Salazar] SHIELD GRIP BAR placed at " + gripBar.position.ToString("0.00") + " (the shield's pedestal faces " + toRoom.ToString("0.00") + "). It is " + (gripBar.gameObject.activeInHierarchy ? "visible" : "HIDDEN") + ".");
     }
 
     static float SignOf(Vector3 wanted, Vector3 axisWorld) { return Vector3.Dot(wanted, axisWorld) >= 0f ? 1f : -1f; }

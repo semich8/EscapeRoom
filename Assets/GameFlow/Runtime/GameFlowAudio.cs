@@ -184,45 +184,57 @@ public static class GameFlowAudio
     static AudioClip s_SoftFire;
 
     /// <summary>
-    /// V8: a gentle, pleasant fire-and-candles background for the OPENING scene only (the harsh fire loop that was removed from the Basilisk room stays removed; Fire() is still silent).
-    /// 28 s long, so no short pattern repeats: a soft low rustle that breathes slowly, with sparse, quiet, irregular little crackles (never a rhythm) and an occasional soft pop.
+    /// V9: a gentle, natural fire-and-candles background for the OPENING scene only (the harsh fire loop that was removed from the Basilisk room stays removed; Fire() is still silent).
+    /// V8 ROOT CAUSE of "annoying music": the little crackles were made of SINE tones (1.2 - 3.8 kHz) and a 170 Hz sine "pop", so the ear heard random musical beeps.
+    /// Now there is no tone at all: a very soft low rustle of filtered noise that breathes slowly, plus crackles made only of very short bursts of NOISE (1 - 9 ms),
+    /// at random moments and random strength (many tiny ones, now and then a bigger snap, sometimes two or three close together). Nothing is periodic; the clip is 40 s long.
     /// A real recording can replace it: put an AudioClip named Sfx_OpeningFire into Assets/GameFlow/Resources/GameFlowAudio/.
     /// </summary>
     public static AudioClip SoftFire()
     {
         if (s_SoftFire != null) return s_SoftFire;
         var file = Music("Sfx_OpeningFire"); if (file != null) return s_SoftFire = file;
-        float len = 28f; int n = (int)(len * SR); var d = new float[n];
-        var rnd = new System.Random(2026);
-        float lp1 = 0f, lp2 = 0f, tick = 0f, tickPh = 0f, tickF = 2000f, pop = 0f, popPh = 0f;
+        float len = 40f; int n = (int)(len * SR); var d = new float[n];
+        var rnd = new System.Random(77031);
+        float b0 = 0f, b1 = 0f, b2 = 0f;
+        float burst = 0f, burstDecay = 0.99f, prevWhite = 0f;
         for (int i = 0; i < n; i++)
         {
             float t = i / (float)SR;
             float white = (float)(rnd.NextDouble() * 2.0 - 1.0);
-            lp1 += (white - lp1) * 0.035f;                           // a soft, low rustle (like air moving through embers)
-            lp2 += (lp1 - lp2) * 0.12f;
-            float breath = 0.55f + 0.25f * Mathf.Sin(t * 6.2832f * 0.11f) + 0.2f * Mathf.Sin(t * 6.2832f * 0.29f + 1.3f);
-            float bed = lp2 * 5.5f * breath;
-            // quiet little crackles: about two a second, at random moments and random loudness
-            if (rnd.NextDouble() < 2.2 / SR) { tick = 0.05f + (float)rnd.NextDouble() * 0.28f; tickF = 1200f + (float)rnd.NextDouble() * 2600f; tickPh = 0f; }
-            tick *= 0.9965f - 0.004f * (tickF / 4000f);
-            tickPh += 6.2832f * tickF / SR;
-            float crack = (Mathf.Sin(tickPh) * 0.5f + white * 0.5f) * tick;
-            // and now and then one soft, low pop
-            if (rnd.NextDouble() < 0.12 / SR) { pop = 0.25f + (float)rnd.NextDouble() * 0.2f; popPh = 0f; }
-            pop *= 0.9992f;
-            popPh += 6.2832f * 170f / SR;
-            float pp = Mathf.Sin(popPh) * pop * 0.8f;
-            float edge = Mathf.Clamp01(t / 0.4f) * Mathf.Clamp01((len - t) / 0.4f);      // soft ends: no click where the loop closes
-            d[i] = (bed * 0.55f + crack * 0.35f + pp) * edge;
+            b0 += (white - b0) * 0.02f;                              // very soft low rustle (air moving through embers): noise through a gentle low-pass
+            b1 += (b0 - b1) * 0.10f;
+            b2 += (white - b2) * 0.20f;                              // a little more "air" on top
+            float breath = 0.5f + 0.22f * Mathf.Sin(t * 6.2832f * 0.07f) + 0.14f * Mathf.Sin(t * 6.2832f * 0.19f + 1.3f) + 0.08f * Mathf.Sin(t * 6.2832f * 0.43f + 0.4f);
+            float bed = (b1 * 7.0f + (b2 - b1) * 0.12f) * breath;
+            // crackles: random moments (about 3 a second on average), most tiny, a few stronger; sometimes a small cluster
+            if (rnd.NextDouble() < 3.0 / SR)
+            {
+                double r = rnd.NextDouble();
+                float amp = (float)(r * r * r) * 0.9f + 0.04f;            // many weak ones, few strong ones
+                burst = Mathf.Max(burst, amp);
+                burstDecay = 1f - 1f / (SR * (0.001f + (float)rnd.NextDouble() * 0.008f));      // 1 - 9 ms
+                if (rnd.NextDouble() < 0.25) burst += 0.1f * amp;
+            }
+            burst *= burstDecay;
+            float hp = white - prevWhite; prevWhite = white;           // bright, dry, short: a "tick", not a note
+            float crack = hp * 0.5f * burst;
+            d[i] = bed * 0.5f + crack * 0.9f;
         }
-        // keep it quiet and mellow: a last gentle low-pass
         float lpF = 0f;
-        for (int i = 0; i < n; i++) { lpF += (d[i] - lpF) * 0.55f; d[i] = lpF; }
+        for (int i = 0; i < n; i++) { lpF += (d[i] - lpF) * 0.6f; d[i] = lpF; }      // soften the sharpest edge
+        // soft ends and a crossfade of the loop seam (the last 0.8 s fade into the first 0.8 s), so no click and no audible repeat point
+        int seam = (int)(0.8f * SR);
+        for (int i = 0; i < seam; i++)
+        {
+            float k2 = i / (float)seam;
+            d[i] = d[i] * k2 + d[n - seam + i] * (1f - k2);
+        }
+        n -= seam; var e = new float[n]; System.Array.Copy(d, e, n); d = e;
         float peak = 0.0001f;
         for (int i = 0; i < n; i++) peak = Mathf.Max(peak, Mathf.Abs(d[i]));
-        float k = 0.5f / peak;
-        for (int i = 0; i < n; i++) d[i] *= k;
+        float k = 1.1f / peak;                                       // the bed gets a comfortable level; the rare strong crackles are rounded off softly (tanh), never harsh
+        for (int i = 0; i < n; i++) d[i] = (float)System.Math.Tanh(d[i] * k) * 0.6f;
         var clip = AudioClip.Create("OpeningSoftFire", n, 1, SR, false);
         clip.SetData(d, 0);
         return s_SoftFire = clip;

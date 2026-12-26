@@ -33,7 +33,7 @@ public class EndingSceneController : MonoBehaviour
 
         var parent = transform;
         var music = GameFlowAudio.Music(success ? "Music_Success" : "Music_Fail");
-        if (music != null) GameFlowAudio.Make(parent, "Music", music, true, 0.5f, false).Play();
+        if (music != null && !SalazarMusicPlayer.OwnsEnding(success)) GameFlowAudio.Make(parent, "Music", music, true, 0.5f, false).Play();      // V9: if the success / failure piece is chosen in the music settings, the central player plays it (never two at once)
         var sting = GameFlowAudio.Make(parent, "Sting", success ? GameFlowAudio.Win() : GameFlowAudio.Lose(), false, 0.8f, false);
         sting.PlayDelayed(1.2f);
         if (success)
