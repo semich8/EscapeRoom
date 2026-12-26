@@ -154,6 +154,11 @@ public class SalazarShieldGrab : MonoBehaviour
         shield.handPlacement = HandMode;
         if (!m_TextsSet) SetVrTexts();
         SyncHints();
+        // V7: the handle appears on the rim only when the shield stands on the pedestal (after its landing); before that it is hidden
+        bool handleWanted = shield.IsPlaced && m_Locked && shield.LandingHintDone;
+        var handleT = transform.Find("SalazarShieldHandle");
+        if (handleT != null && handleT.gameObject.activeSelf != handleWanted) handleT.gameObject.SetActive(handleWanted);
+        if (handleWanted) { if (!m_HandleDone) PlaceHandle(); } else m_HandleDone = false;
         if (shield.IsPlaced) m_SawPlaced = true;
         if (m_Locked && m_SawPlaced && !shield.IsPlaced) { m_Locked = false; m_SawPlaced = false; }      // the room was reset
         bool carryWant = shield.IsCarried && !shield.IsPlaced && !m_Locked;
@@ -205,6 +210,69 @@ public class SalazarShieldGrab : MonoBehaviour
         else m_Quests.hintShield = m_OrigHintShield;
         m_Quests.hintAim = hintAimVr;
     }
+
+    bool m_HandleDone;
+
+    /// <summary>
+    /// V7: puts the U handle on the TRUE outer rim of the PLACED shield: its right narrow side as the player sees the shield, a little above the middle (the shield narrows
+    /// towards the bottom). Everything comes from the shield's real mesh (oriented bounds in its own space, so rotation and scale count). The thinnest axis is the face
+    /// normal; of the two other axes the one that is horizontal in the world is the side axis; the sign is chosen with the viewer's right hand
+    /// (the viewer stands on the face side, i.e. towards the middle of the room). The U lies in the face plane and sticks out beyond the rim.
+    /// </summary>
+    void PlaceHandle()
+    {
+        var handle = transform.Find("SalazarShieldHandle");
+        if (handle == null || shield == null) return;
+        // 1. the shield's own solid parts in its local space (no beam, halo, glow, particles, or the handle itself)
+        bool any = false;
+        Bounds lb = new Bounds(Vector3.zero, Vector3.zero);
+        foreach (var mf in GetComponentsInChildren<MeshFilter>(true))
+        {
+            if (mf.sharedMesh == null || mf.transform.IsChildOf(handle)) continue;
+            var mr = mf.GetComponent<MeshRenderer>();
+            if (mr == null || !mr.enabled) continue;
+            string n = mf.name.ToLowerInvariant();
+            if (n.Contains("beam") || n.Contains("halo") || n.Contains("glow") || n.Contains("ray") || n.Contains("light") || n.Contains("aim")) continue;
+            Bounds mb = mf.sharedMesh.bounds;
+            for (int c = 0; c < 8; c++)
+            {
+                Vector3 corner = mb.center + Vector3.Scale(mb.extents, new Vector3((c & 1) == 0 ? -1f : 1f, (c & 2) == 0 ? -1f : 1f, (c & 4) == 0 ? -1f : 1f));
+                Vector3 lp = transform.InverseTransformPoint(mf.transform.TransformPoint(corner));
+                if (!any) { lb = new Bounds(lp, Vector3.zero); any = true; } else lb.Encapsulate(lp);
+            }
+        }
+        if (!any) { Debug.LogWarning("[Salazar] SHIELD HANDLE: no shield mesh found; the handle stays where it is."); m_HandleDone = true; return; }
+        Vector3 ext = lb.extents;
+        int nAxis = 0;                                                            // the face normal = the thinnest local axis
+        float scaleX = Mathf.Abs(transform.lossyScale.x), scaleY = Mathf.Abs(transform.lossyScale.y), scaleZ = Mathf.Abs(transform.lossyScale.z);
+        float[] worldExt = { ext.x * scaleX, ext.y * scaleY, ext.z * scaleZ };
+        for (int k = 1; k < 3; k++) if (worldExt[k] < worldExt[nAxis]) nAxis = k;
+        Vector3[] axes = { Vector3.right, Vector3.up, Vector3.forward };
+        int a1 = (nAxis + 1) % 3, a2 = (nAxis + 2) % 3;
+        Vector3 w1 = transform.TransformDirection(axes[a1]).normalized, w2 = transform.TransformDirection(axes[a2]).normalized;
+        int vAxis = Mathf.Abs(Vector3.Dot(w1, Vector3.up)) >= Mathf.Abs(Vector3.Dot(w2, Vector3.up)) ? a1 : a2;     // vertical in the world
+        int hAxis = vAxis == a1 ? a2 : a1;                                                                         // horizontal in the world
+        // 2. which way is the viewer: from the shield towards the middle of the room
+        var room = SnakeRoomController.Current;
+        Vector3 target = room != null ? room.transform.position + Vector3.up * room.roomCenterHeight : (Camera.main != null ? Camera.main.transform.position : transform.position + Vector3.forward);
+        Vector3 nWorld = transform.TransformDirection(axes[nAxis]).normalized;
+        if (Vector3.Dot(nWorld, target - transform.position) < 0f) nWorld = -nWorld;
+        Vector3 right = Vector3.Cross(Vector3.up, -nWorld).normalized;                  // the viewer looks along -nWorld; his right hand
+        Vector3 hWorld = transform.TransformDirection(axes[hAxis]).normalized;
+        Vector3 dWorld = hWorld * (Vector3.Dot(hWorld, right) >= 0f ? 1f : -1f);                                                // from the middle towards the right rim
+        // 3. the rim point in the shield's own space: the middle, out to the right rim, a little above the middle
+        Vector3 local = lb.center;
+        local[hAxis] += SignOf(dWorld, transform.TransformDirection(axes[hAxis])) * ext[hAxis] * 0.97f;       // out to the right rim (in the shield's own units)
+        local[vAxis] += SignOf(Vector3.up, transform.TransformDirection(axes[vAxis])) * ext[vAxis] * 0.12f;    // a little above the middle
+        Vector3 rimPoint = transform.TransformPoint(local);
+        handle.position = rimPoint;
+        Vector3 fwd = Vector3.Cross(dWorld, nWorld).normalized;
+        handle.rotation = Quaternion.LookRotation(fwd, nWorld);                        // handle +x = dWorld (away from the rim), +y = face normal
+        m_HandleDone = true;
+        Debug.Log("[Salazar] SHIELD HANDLE placed on the outer rim at " + rimPoint.ToString("0.00") + ": normal axis " + nAxis + ", side axis " + hAxis + ", outwards " + dWorld.ToString("0.00") + ", shield extents (world) " + worldExt[0].ToString("0.00") + "/" + worldExt[1].ToString("0.00") + "/" + worldExt[2].ToString("0.00") + ".");
+    }
+
+    static float SignOf(Vector3 wanted, Vector3 axisWorld) { return Vector3.Dot(wanted, axisWorld) >= 0f ? 1f : -1f; }
 
     void OnSocketTook()
     {

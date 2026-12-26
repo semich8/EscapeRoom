@@ -10,6 +10,9 @@ using UnityEngine;
 public class SalazarWheel : SalazarItem
 {
     public SalazarGlow[] gems;
+    [Tooltip("V7: a soft green-gold halo behind the wheel. It is dark while the wheel is locked and lights up when the key is in the socket (it stays until the door is open).")]
+    public SalazarGlow aura;
+    float m_UnlockedAt = -100f;
     public Transform[] gears;
     public float[] gearRatio;
     public SalazarExitDoor door;
@@ -112,6 +115,9 @@ public class SalazarWheel : SalazarItem
         SetLimits(m_Baseline - maxAngle, m_Baseline + maxAngle);
         Debug.Log("[Salazar] WHEEL: released (key in the socket). Start angle " + m_Baseline.ToString("0.0") + " deg; the door needs a hand turn of " + doneAngle.ToString("0") + " deg from here.");
         SalazarFx.Play(transform.position, SalazarFx.Clunk(), 1f);
+        SalazarFx.Play(transform.position, SalazarFx.Charge(), 0.7f);                          // V7: a soft magical chime: the wheel is awake
+        if (Wand.Instance != null) Wand.Instance.Sparkle(new Color(0.55f, 1f, 0.7f), 36);
+        m_UnlockedAt = Time.time;
         Buzz(0.4f, 0.15f);
     }
 
@@ -182,9 +188,11 @@ public class SalazarWheel : SalazarItem
         base.Update();
         float a = Angle;
         float p = Progress;
+        // V7: the emeralds light up one after the other over about 2.5 s when the key goes in, and stay lit (the turning of the wheel does not change them)
         if (gems != null)
             for (int i = 0; i < gems.Length; i++)
-                if (gems[i] != null) gems[i].Set(Unlocked ? Mathf.Clamp01(p * gems.Length - i) : 0f);
+                if (gems[i] != null) gems[i].Set(Unlocked || Done ? Mathf.Clamp01((Time.time - m_UnlockedAt) / 0.3f - i) : 0f);
+        if (aura != null) aura.Set(Unlocked || Done ? 1f : 0f);
         if (float.IsNaN(m_GearAngle) || Mathf.Abs(a - m_GearAngle) > 0.02f)         // the gears are written only when the wheel really moved
         {
             m_GearAngle = a;

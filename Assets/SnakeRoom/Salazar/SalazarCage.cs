@@ -114,10 +114,18 @@ public class SalazarCage : MonoBehaviour
         return true;
     }
 
-    void OnEnable() { }
+    /// <summary>V7: the Basilisk room's exit gate waits until the Glacius book has been read (the room asks this at the moment the basilisk turns to stone).</summary>
+    bool HoldGateForBook()
+    {
+        var r = SnakeRoomController.Current;
+        return isActiveAndEnabled && r != null && !r.BookLearned;
+    }
+
+    void OnEnable() { SnakeRoomController.GateHold = HoldGateForBook; }
 
     void OnDisable()
     {
+        if (SnakeRoomController.GateHold == (System.Func<bool>)HoldGateForBook) SnakeRoomController.GateHold = null;
         if (m_Subscribed && m_Room != null) m_Room.RoomReset -= OnRoomReset;
         m_Subscribed = false;
         Restore();
@@ -158,6 +166,31 @@ public class SalazarCage : MonoBehaviour
     }
 
     /// <summary>V6: the book (and its lectern) travel up WITH the cage. This puts them at their real place (also if the rise was interrupted).</summary>
+    SnakeRoomStage7 m_Stage7;
+    bool m_HeldBook;
+    /// <summary>
+    /// V7 (root cause of "the book's stand sinks a little after the rise"): the room's own SnakeRoomStage7.UpdateBook slides the book's lectern up or down at 0.4 m/s towards
+    /// "the player's eye height minus 20 cm" whenever the player is more than 2.2 m away. After the rise it started to slide the lectern to that height, i.e. a little down.
+    /// The cage and the book are one finished piece now: while the cage stands and is locked, the room's height adjustment is paused (it comes back when the cage opens or resets).
+    /// </summary>
+    void HoldBookHeight(bool hold)
+    {
+        if (hold)
+        {
+            if (m_HeldBook) return;
+            if (m_Stage7 == null) m_Stage7 = FindFirstObjectByType<SnakeRoomStage7>(FindObjectsInactive.Include);
+            if (m_Stage7 == null) return;
+            m_Stage7.fixBook = false;
+            m_HeldBook = true;
+            Debug.Log("[Salazar] Cage: the room's book-height adjustment is paused while the cage stands (so the book and its stand stay exactly where the rise put them).");
+        }
+        else if (m_HeldBook)
+        {
+            if (m_Stage7 != null) m_Stage7.fixBook = true;
+            m_HeldBook = false;
+        }
+    }
+
     void FinishRiders()
     {
         for (int i = 0; i < m_Riders.Count; i++)
@@ -195,6 +228,7 @@ public class SalazarCage : MonoBehaviour
     void Restore()
     {
         FinishRiders();
+        HoldBookHeight(false);
         if (m_Room == null) return;
         if (m_OrigDistance >= 0f) m_Room.bookOpenDistance = m_OrigDistance;
         if (m_Room.spellBook != null) m_Room.spellBook.enabled = true;
@@ -252,6 +286,7 @@ public class SalazarCage : MonoBehaviour
         if (crystal != null) { crystal.SetCarried(true); crystal.SetKinematic(true); crystal.SetGrabbable(false); }
         SalazarFx.Play(pt.position + Vector3.up * RevealDepth, SalazarFx.Clunk(), 0.9f);
         const float seconds = 2.8f;
+        HoldBookHeight(true);
         CollectRiders();
         LowerRiders(RevealDepth);                          // the book and its lectern start under the floor, inside the cage, and rise together with it
         for (float t = 0f; t < seconds; t += Time.deltaTime)
@@ -332,6 +367,7 @@ public class SalazarCage : MonoBehaviour
     {
         if (Unlocked) return;
         Unlocked = true;
+        HoldBookHeight(false);
         Restore();                                                     // the book can be opened now, exactly as before
         if (animator != null && animator.isActiveAndEnabled) animator.SetTrigger("Open");
         SalazarFx.Play(transform.position, SalazarFx.Open(), 1f);
@@ -348,6 +384,8 @@ public class SalazarCage : MonoBehaviour
     {
         // the basilisk room started over: the cage is locked and closed again
         StopAllCoroutines();
+        FinishRiders();
+        HoldBookHeight(false);
         Unlocked = false;
         Count = 0;
         m_TaskAdded = false;

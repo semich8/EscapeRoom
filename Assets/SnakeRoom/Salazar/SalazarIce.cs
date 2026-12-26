@@ -17,6 +17,8 @@ public class SalazarIce : SpellTarget
     /// <summary>True from the moment the puzzle wants the player to melt it.</summary>
     public bool Armed { get; set; }
     public bool Melted { get; private set; }
+    /// <summary>V7: true from the moment Incendio hits until the ice is gone.</summary>
+    public bool IsMelting => m_Melting;
     public event System.Action MeltedEvent;
 
     Vector3 m_ShellScale;

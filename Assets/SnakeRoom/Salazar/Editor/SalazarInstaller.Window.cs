@@ -122,6 +122,10 @@ public static partial class SalazarInstaller
         world.SetParent(win, false);
         world.position = rt.position + new Vector3(0f, 400f, 0f);
         world.rotation = Quaternion.identity;
+        // V7 ROOT CAUSE of the grey window: the scene has EXPONENTIAL FOG (density 0.1, colour 0.2/0.235/0.3 = bluish grey). The miniature stood 110-170 m from the picture
+        // camera, where this fog hides everything completely (exp(-0.1 * 112) is almost 0), so the whole picture was just the fog colour. The miniature is now built
+        // at 1:50 (every distance 50 times shorter: at most 3.4 m, where the fog is thin), and the window also switches the fog off while its camera draws.
+        world.localScale = Vector3.one * 0.02f;
         MeshObj("Sky", world, new Vector3(0f, 40f, 170f), new Vector3(420f, 130f, 1f), quad, skyMat);   // a quad shows its face to a viewer on its -z side: the camera looks along +z
         MeshObj("Lake", world, new Vector3(0f, 0f, 90f), new Vector3(400f, 1f, 260f), cube, lakeMat).transform.localPosition = new Vector3(0f, -0.5f, 90f);
         MeshObj("Moon", world, new Vector3(-30f, 52f, 160f), Vector3.one * 9f, sph, moonMat);
@@ -162,8 +166,8 @@ public static partial class SalazarInstaller
         cam.clearFlags = CameraClearFlags.SolidColor;
         cam.backgroundColor = new Color(0.05f, 0.07f, 0.18f);
         cam.fieldOfView = 50f;
-        cam.nearClipPlane = 0.3f;
-        cam.farClipPlane = 420f;
+        cam.nearClipPlane = 0.05f;
+        cam.farClipPlane = 12f;
         cam.targetTexture = rtex;
         cam.depth = -50f;
         cam.allowHDR = false;

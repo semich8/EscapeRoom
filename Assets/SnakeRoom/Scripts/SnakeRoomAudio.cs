@@ -73,6 +73,7 @@ public class SnakeRoomAudio : MonoBehaviour
     AudioSource[] m_Pool;
     int m_Next;
     AudioSource m_Success, m_FireBowlSrc, m_TailSrc;
+    bool m_GatePending;
     // stage 6d: one looping source per mood (calm, tense, victory)
     readonly AudioSource[] m_MusicSrc = new AudioSource[3];
     readonly SnakeRoomSynth.MusicBuilder[] m_MusicBuild = new SnakeRoomSynth.MusicBuilder[3];
@@ -240,13 +241,16 @@ public class SnakeRoomAudio : MonoBehaviour
                 m_Success.volume = Mathf.Clamp01(0.75f * sfxVolume);
                 m_Success.Play();
                 m_DuckUntil = Time.time + ok.length;
-                if (gate != null)
-                {
-                    PlayAt(gateClip != null ? gateClip : SnakeRoomSynth.GateGroan(), gate.position, 0.9f);
-                    SnakeRoomSound.PlayGrind(gate.position, 0.8f, 0.85f);      // the room's own stone-scraping sound, lower
-                }
+                m_GatePending = true;                      // V7: the gate's sound is played when the gate really moves (it may wait for the book)
             }
         }
+        if (m_GatePending && gate != null && basilisk != null && basilisk.IsStone && !room.GateWaiting)
+        {
+            m_GatePending = false;
+            PlayAt(gateClip != null ? gateClip : SnakeRoomSynth.GateGroan(), gate.position, 0.9f);
+            SnakeRoomSound.PlayGrind(gate.position, 0.8f, 0.85f);              // the room's own stone-scraping sound, lower
+        }
+        if (basilisk != null && !basilisk.IsStone) m_GatePending = false;
         if (fireBowl != null && Rise(ref m_PLit, fireBowl.IsLit, inside))
             PlayAt(igniteClip != null ? igniteClip : SnakeRoomSynth.Ignite(), fireBowl.transform.position + Vector3.up * 1f, 0.9f);
         if (flames != null && Rise(ref m_POut, flames.Extinguished, inside))
@@ -373,7 +377,17 @@ public class SnakeRoomAudio : MonoBehaviour
     void UpdateMusic(bool inside, float dt)
     {
         if (!playMusic)
+        {
+            // V7: the central music system plays instead; a loop that was already running fades out and stops
+            for (int i = 0; i < m_MusicSrc.Length; i++)
+            {
+                var ms = m_MusicSrc[i];
+                if (ms == null || !ms.isPlaying) continue;
+                ms.volume = Mathf.MoveTowards(ms.volume, 0f, dt * 0.5f);
+                if (ms.volume <= 0.001f) ms.Stop();
+            }
             return;
+        }
         // the clips are made in the background (a little every frame) from the moment the room exists, so they are ready when needed
         BuildMusicStep();
         if (!m_WarnedListener && inside && Time.timeSinceLevelLoad > 2f)

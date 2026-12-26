@@ -158,6 +158,17 @@ public class SnakeRoomController : MonoBehaviour
     Material m_OverlayMaterial;
     Coroutine m_GateRoutine;
 
+    /// <summary>
+    /// FINAL POLISH V7: set by the Salazar book cage. While it returns true the exit gate stays SHUT after the basilisk has turned to stone; it then opens
+    /// (with the original animation and sound) at the moment the Glacius book has been read (<see cref="OnBookLearned"/>).
+    /// </summary>
+    public static System.Func<bool> GateHold;
+    bool m_GateWaiting;
+    /// <summary>V7: the basilisk is stone but the gate waits for the book.</summary>
+    public bool GateWaiting { get { return m_GateWaiting; } }
+    bool HoldGate() { return GateHold != null && GateHold(); }
+
+
     bool m_AirApplied, m_SavedFog;
     Color m_SavedFogColor, m_SavedAmbient;
     float m_SavedFogDensity;
@@ -177,7 +188,13 @@ public class SnakeRoomController : MonoBehaviour
             IsDead = false;
             SetStoneAmount(0f);
         }
-        if (basilisk != null && basilisk.IsStone && gate != null && !m_Won)
+        if (basilisk != null && basilisk.IsStone && gate != null && !m_Won && HoldGate())
+        {
+            m_GateWaiting = true;                          // V7: the gate stays shut until the book has been read
+            if (book != null)
+                book.gameObject.SetActive(true);
+        }
+        else if (basilisk != null && basilisk.IsStone && gate != null && !m_Won)
         {
             gate.position = m_GateClosed + Vector3.up * 3.2f;
             if (book != null)
@@ -480,7 +497,13 @@ public class SnakeRoomController : MonoBehaviour
     /// <summary>The basilisk turned to stone: the room is solved.</summary>
     public void OnBasiliskStone()
     {
-        m_GateRoutine = StartCoroutine(OpenGate());
+        if (HoldGate())
+        {
+            m_GateWaiting = true;                          // V7: the cage puzzle and the book come first; the gate opens when Glacius has been learned
+            Debug.Log("[SnakeRoom] The basilisk is stone. The gate stays SHUT until the Glacius book has been read.");
+        }
+        else
+            m_GateRoutine = StartCoroutine(OpenGate());
         BasiliskStoned?.Invoke();
         book.gameObject.SetActive(true);
         shield.HideMessage();             // the aiming instruction goes away now that the snake is stone
@@ -511,6 +534,17 @@ public class SnakeRoomController : MonoBehaviour
         IsDead = false;
     }
 
+    void OpenGateAfterBook()
+    {
+        if (!m_GateWaiting || gate == null)
+            return;
+        m_GateWaiting = false;
+        Debug.Log("[SnakeRoom] The Glacius book was read: the exit gate opens now.");
+        if (m_GateRoutine != null)
+            StopCoroutine(m_GateRoutine);
+        m_GateRoutine = StartCoroutine(OpenGate());
+    }
+
     IEnumerator OpenGate()
     {
         Vector3 from = gate.position;
@@ -530,12 +564,14 @@ public class SnakeRoomController : MonoBehaviour
             return;
         m_Won = true;
         Debug.Log("[SnakeRoom] Glacius book read - room solved.");
+        OpenGateAfterBook();
         SpellLearned?.Invoke();
     }
 
     void CollectBook()
     {
         m_Won = true;
+        OpenGateAfterBook();
         book.gameObject.SetActive(false);
         if (Wand.Instance != null)
             Wand.Instance.UnlockSpell("glacius");     // does nothing until the team adds a spell with this id
@@ -557,6 +593,7 @@ public class SnakeRoomController : MonoBehaviour
         if (m_GateRoutine != null)
             StopCoroutine(m_GateRoutine);
         m_Won = false;
+        m_GateWaiting = false;
         m_WasAwake = false;
         BeamDanger = 0f;
         m_LastOverlay = -1f;

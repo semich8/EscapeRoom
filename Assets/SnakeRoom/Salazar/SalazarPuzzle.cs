@@ -95,7 +95,9 @@ public class SalazarPuzzle : MonoBehaviour
     string m_ObjId, m_PendingText;
     int m_ObjGen;
     SnakeRoomController m_Room;
-    readonly Queue<string> m_Messages = new Queue<string>();
+    struct Msg { public string text; public bool hint; public Step step; }
+    readonly Queue<Msg> m_Messages = new Queue<Msg>();
+    string m_HintOnHud; float m_HintOnHudUntil;
 
     void Awake()
     {
@@ -206,6 +208,7 @@ public class SalazarPuzzle : MonoBehaviour
         m_Step = s;
         m_StepAt = Time.time;
         m_Hint1 = m_Hint2 = false;
+        CancelHint("the step changed");          // V7: a hint (queued or already on the HUD) of the old step is removed
         m_Messages.Clear();                       // V5: a hint that was waiting for the old step must never appear in the next one
         CompleteObjective();
         Debug.Log("[Salazar] step: " + s);
@@ -299,6 +302,7 @@ public class SalazarPuzzle : MonoBehaviour
     void Hints()
     {
         if (m_Step == Step.Dormant || m_Step == Step.Done || !PlayerInRoom()) return;
+        if (m_Step == Step.Ice && (m_Melted || (ice != null && (ice.IsMelting || ice.Melted)))) { CancelHint("the ice is melting"); return; }    // V7: no Incendio hint once the fire has hit
         float waited = Time.time - m_StepAt;
         string text = null;
         switch (m_Step)
@@ -309,8 +313,8 @@ public class SalazarPuzzle : MonoBehaviour
             case Step.Wheel: text = hintWheel; break;
         }
         if (text == null) return;
-        if (!m_Hint1 && waited >= hintSeconds) { m_Hint1 = true; Say(text); }
-        else if (m_Hint1 && !m_Hint2 && waited >= hintSeconds * 2.5f) { m_Hint2 = true; Say(text); }
+        if (!m_Hint1 && waited >= hintSeconds) { m_Hint1 = true; SayHint(text); }
+        else if (m_Hint1 && !m_Hint2 && waited >= hintSeconds * 2.5f) { m_Hint2 = true; SayHint(text); }
     }
 
     // ---------------------------------------------------------------- the socket
@@ -374,7 +378,45 @@ public class SalazarPuzzle : MonoBehaviour
 
     void Say(string text)
     {
-        if (!string.IsNullOrEmpty(text)) m_Messages.Enqueue(text);
+        if (!string.IsNullOrEmpty(text)) m_Messages.Enqueue(new Msg { text = text, hint = false, step = m_Step });
+    }
+
+    void SayHint(string text)
+    {
+        if (!string.IsNullOrEmpty(text)) m_Messages.Enqueue(new Msg { text = text, hint = true, step = m_Step });
+    }
+
+    /// <summary>
+    /// V7 (root cause of the late Incendio hint): the ice needs 2.4 s to melt and the puzzle stayed in the "Ice" step for that whole time, so the 30-second hint could
+    /// start right in the middle of the melting; and a hint that was already handed to the HUD stayed there after the step had changed. Now a hint is checked
+    /// again at the very moment it would be shown, it is removed from our queue when the situation changes, and one that is already on the HUD is closed.
+    /// </summary>
+    void CancelHint(string why)
+    {
+        int removed = 0;
+        if (m_Messages.Count > 0)
+        {
+            var keep = new Queue<Msg>();
+            foreach (var m in m_Messages) { if (m.hint) removed++; else keep.Enqueue(m); }
+            m_Messages.Clear();
+            foreach (var m in keep) m_Messages.Enqueue(m);
+        }
+        var hud = GameHUD.Instance;
+        if (hud != null && m_HintOnHud != null && Time.time < m_HintOnHudUntil)
+        {
+            hud.DismissMessage(m_HintOnHud);
+            removed++;
+        }
+        m_HintOnHud = null;
+        if (removed > 0) Debug.Log("[Salazar] A hint was cancelled (" + why + ").");
+    }
+
+    bool StillValid(Msg m)
+    {
+        if (!m.hint) return true;
+        if (m.step != m_Step) return false;                                              // the step has changed
+        if (m.step == Step.Ice && (m_Melted || (ice != null && (ice.IsMelting || ice.Melted)))) return false;
+        return PlayerInRoom();
     }
 
     void Flush()
@@ -382,7 +424,10 @@ public class SalazarPuzzle : MonoBehaviour
         if (m_Messages.Count == 0) return;
         var hud = GameHUD.Instance;
         if (hud == null || hud.IsShowingMessage || Time.time < m_AnnounceUntil || Time.time < m_MsgGapUntil || Busy()) return;
-        SnakeRoomUtil.Say(m_Messages.Dequeue(), 6f);
+        var next = m_Messages.Dequeue();
+        if (!StillValid(next)) { Debug.Log("[Salazar] A queued hint was dropped just before it would be shown (it no longer applies)."); return; }     // the second check, at the last moment
+        SnakeRoomUtil.Say(next.text, 6f);
+        if (next.hint) { m_HintOnHud = SnakeRoomUtil.FixEnglishInHebrew(next.text); m_HintOnHudUntil = Time.time + 7f; }
         m_MsgGapUntil = Time.time + 0.8f;
     }
 

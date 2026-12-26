@@ -3,25 +3,29 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// V6: ONE background music for the whole game (the calm loop that used to play only in the treasure room).
-/// It starts by itself when the first scene is loaded (the opening scene), lives across scene changes (DontDestroyOnLoad, so it never restarts and
-/// there is never a second copy) and loops without a gap. Taking a new room into the game needs no work: the player lives on.
-/// In the ending scenes it is lowered, so the ending sounds can be heard. It is routed to the "Music" group of the audio mixer when the mixer exists.
-/// The petrification (or any room event) does not touch it.
+/// The game's ONE central music system (V7). It lives across scene changes (DontDestroyOnLoad: one copy, never restarted, no duplicate AudioSources) and
+/// plays two loops, with a gradual crossfade (about 2.5 s) between them:
+///   * CASTLE music (mysterious, magical, a little threatening; <see cref="SalazarCastleMusic"/>): the Basilisk room, the corridor and the abyss;
+///   * TREASURE music (the calm loop, <see cref="SalazarFx.MusicData"/>): only from the moment the player is inside the treasure room.
+/// The opening / intro / ending scenes have their own music and sounds: the player is silent there (nothing plays in parallel).
+/// Both loops are routed to the "Music" group of the audio mixer when the mixer exists. A new room of the team simply continues the castle music.
+/// Petrification, resets and room events do not touch it.
 /// </summary>
 public class SalazarMusicPlayer : MonoBehaviour
 {
     public static SalazarMusicPlayer Instance { get; private set; }
 
-    public float fadeInSeconds = 4f;
-    public float fadeSeconds = 2f;
-    [Range(0f, 1f)] public float endingLevel = 0.25f;
+    public float crossfadeSeconds = 2.5f;
+    public float treasureEnterX = 42.9f;                    // corridor coordinates: the treasure room starts here
 
-    AudioSource m_Source;
-    Task<float[]> m_Task;
-    bool m_ClipSet;
-    float m_Level, m_Target = 1f;
-    string m_Scene = "";
+    enum Zone { Silent, Castle, Treasure }
+
+    AudioSource m_Castle, m_Treasure;
+    Task<float[]> m_CastleTask, m_TreasureTask;
+    float m_CastleLevel, m_TreasureLevel;
+    Zone m_Zone = Zone.Silent, m_Logged = Zone.Silent;
+    bool m_SilentScene = true;
+    float m_NextRoomCheck;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics() { Instance = null; }
@@ -37,24 +41,31 @@ public class SalazarMusicPlayer : MonoBehaviour
         go.AddComponent<SalazarMusicPlayer>();
     }
 
+    AudioSource MakeSource(string name)
+    {
+        var s = gameObject.AddComponent<AudioSource>();
+        s.loop = true;
+        s.playOnAwake = false;
+        s.spatialBlend = 0f;                                 // 2D: straight into the ears
+        s.volume = 0f;
+        s.ignoreListenerPause = true;
+        SalazarBus.Route(s, SalazarBus.Bus.Music);
+        return s;
+    }
+
     void Awake()
     {
         if (Instance != null && Instance != this) { Destroy(gameObject); return; }       // never two copies
         Instance = this;
         DontDestroyOnLoad(gameObject);
-        m_Source = gameObject.AddComponent<AudioSource>();
-        m_Source.loop = true;
-        m_Source.playOnAwake = false;
-        m_Source.spatialBlend = 0f;                          // 2D: straight into the ears
-        m_Source.volume = 0f;
-        m_Source.ignoreListenerPause = true;
-        SalazarBus.Route(m_Source, SalazarBus.Bus.Music);
-        var real = SalazarFx.MusicClip(null);                // a real recording, if the project has one
-        if (real != null) { m_Source.clip = real; m_ClipSet = true; }
-        else m_Task = Task.Run(() => SalazarFx.MusicData()); // otherwise made from maths on a worker thread (no hitch)
+        m_Castle = MakeSource("Castle");
+        m_Treasure = MakeSource("Treasure");
+        var realTreasure = SalazarFx.MusicClip(null);        // a real recording named Salazar_Music, if the project has one
+        if (realTreasure != null) m_Treasure.clip = realTreasure; else m_TreasureTask = Task.Run(() => SalazarFx.MusicData());
+        m_CastleTask = Task.Run(() => SalazarCastleMusic.Data());     // made from maths on worker threads (no hitch)
         SceneManager.sceneLoaded += OnSceneLoaded;
         OnSceneLoaded(SceneManager.GetActiveScene(), LoadSceneMode.Single);
-        Debug.Log("[Music] Background music created (one copy, survives scene changes).");
+        Debug.Log("[Music] The music system was created (one copy, survives scene changes, two loops: castle + treasure).");
     }
 
     void OnDestroy()
@@ -65,25 +76,66 @@ public class SalazarMusicPlayer : MonoBehaviour
 
     void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
-        m_Scene = scene.name;
-        bool ending = false;
-        var cfg = GameFlow.Config;
-        if (cfg != null && (scene.name == cfg.endingSuccessScene || scene.name == cfg.endingFailScene)) ending = true;
-        m_Target = ending ? endingLevel : 1f;
-        Debug.Log("[Music] Scene '" + scene.name + "': music level " + m_Target.ToString("0.00") + " (the loop is not restarted).");
+        string n = scene.name;
+        m_SilentScene = n.Contains("Opening") || n.Contains("Intro") || n.Contains("Ending");        // these scenes have their own music
+        Debug.Log("[Music] Scene '" + n + "': " + (m_SilentScene ? "silent (this scene has its own music)" : "game music"));
+    }
+
+    Zone WantedZone()
+    {
+        if (m_SilentScene) return Zone.Silent;
+        var cam = Camera.main;
+        var puzzle = SalazarPuzzle.Instance;
+        if (cam != null && puzzle != null && SalazarPuzzle.ToCorridor(cam.transform.position).x >= treasureEnterX) return Zone.Treasure;
+        return Zone.Castle;
     }
 
     void Update()
     {
-        if (!m_ClipSet && m_Task != null && m_Task.IsCompleted)
+        if (m_Castle.clip == null && m_CastleTask != null && m_CastleTask.IsCompleted)
         {
-            if (!m_Task.IsFaulted) { m_Source.clip = SalazarFx.MusicClip(m_Task.Result); m_ClipSet = m_Source.clip != null; }
-            else { Debug.LogWarning("[Music] The music could not be made: " + m_Task.Exception?.GetBaseException().Message); m_Task = null; }
+            if (!m_CastleTask.IsFaulted)
+            {
+                var c = AudioClip.Create("Castle_Music", m_CastleTask.Result.Length, 1, SalazarCastleMusic.Rate, false);
+                c.SetData(m_CastleTask.Result, 0);
+                m_Castle.clip = c;
+            }
+            else Debug.LogWarning("[Music] The castle music could not be made: " + m_CastleTask.Exception?.GetBaseException().Message);
+            m_CastleTask = null;
         }
-        if (!m_ClipSet) return;
-        float speed = m_Level < m_Target ? 1f / Mathf.Max(0.2f, fadeInSeconds) : 1f / Mathf.Max(0.2f, fadeSeconds);
-        m_Level = Mathf.MoveTowards(m_Level, m_Target, Time.unscaledDeltaTime * speed);
-        m_Source.volume = m_Level * SalazarBus.MusicLevel;
-        if (!m_Source.isPlaying) m_Source.Play();
+        if (m_Treasure.clip == null && m_TreasureTask != null && m_TreasureTask.IsCompleted)
+        {
+            if (!m_TreasureTask.IsFaulted) m_Treasure.clip = SalazarFx.MusicClip(m_TreasureTask.Result);
+            else Debug.LogWarning("[Music] The treasure music could not be made: " + m_TreasureTask.Exception?.GetBaseException().Message);
+            m_TreasureTask = null;
+        }
+
+        if (Time.unscaledTime >= m_NextRoomCheck)
+        {
+            m_NextRoomCheck = Time.unscaledTime + 3f;
+            // the Basilisk room has its own mood music loop (calm / tense / victory). With one central music system two loops would play at the same time,
+            // so the room's loop is switched off (its short sound effects and the success piece stay).
+            foreach (var ra in FindObjectsByType<SnakeRoomAudio>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                if (ra.playMusic) { ra.playMusic = false; Debug.Log("[Music] The Basilisk room's own music loop was switched off (the central music plays instead)."); }
+        }
+        m_Zone = WantedZone();
+        if (m_Zone != m_Logged) { m_Logged = m_Zone; Debug.Log("[Music] Zone: " + m_Zone + " (crossfade " + crossfadeSeconds.ToString("0.0") + " s)."); }
+        float step = Time.unscaledDeltaTime / Mathf.Max(0.3f, crossfadeSeconds);
+        // a loop that is not ready yet cannot be the target: the other one keeps playing until it is
+        float castleWant = m_Zone == Zone.Castle || (m_Zone == Zone.Treasure && m_Treasure.clip == null) ? 1f : 0f;
+        float treasureWant = m_Zone == Zone.Treasure && m_Treasure.clip != null ? 1f : 0f;
+        if (m_Castle.clip == null) castleWant = 0f;
+        m_CastleLevel = Mathf.MoveTowards(m_CastleLevel, castleWant, step);
+        m_TreasureLevel = Mathf.MoveTowards(m_TreasureLevel, treasureWant, step);
+        Apply(m_Castle, m_CastleLevel);
+        Apply(m_Treasure, m_TreasureLevel);
+    }
+
+    static void Apply(AudioSource s, float level)
+    {
+        if (s.clip == null) return;
+        s.volume = level * SalazarBus.MusicLevel;
+        if (level > 0.001f && !s.isPlaying) s.Play();
+        else if (level <= 0.001f && s.isPlaying) s.Pause();          // paused, not stopped: it continues where it was
     }
 }
