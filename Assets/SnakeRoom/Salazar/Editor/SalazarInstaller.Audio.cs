@@ -74,9 +74,25 @@ public static partial class SalazarInstaller
             && m.FindMatchingGroups("Master/SFX").Length == 1 && m.FindMatchingGroups("Master/UI").Length == 1;
     }
 
+    const string MusicSettingsPath = MixerFolder + "/SalazarMusicSettings.asset";
+
+    /// <summary>V8: the settings asset with the two music fields (BasiliskMusic / TreasureMusic). Made once; an existing one (with the user's clips) is never touched.</summary>
+    static void EnsureMusicSettings()
+    {
+        GameFlowKit.EnsureFolder("Assets/Resources");
+        GameFlowKit.EnsureFolder(MixerFolder);
+        var existing = AssetDatabase.LoadAssetAtPath<SalazarMusicSettings>(MusicSettingsPath);
+        if (existing != null) { Debug.Log(Tag + " AUDIO: the music settings asset already exists (your clips, if any, are kept)."); return; }
+        var so = ScriptableObject.CreateInstance<SalazarMusicSettings>();
+        AssetDatabase.CreateAsset(so, MusicSettingsPath);
+        AssetDatabase.SaveAssets();
+        Debug.Log(Tag + " AUDIO: created " + MusicSettingsPath + " (two empty fields: Basilisk Music, Treasure Music; empty = the built-in music).");
+    }
+
     static void BuildAudio(Transform root)
     {
         EnsureMixer();
+        EnsureMusicSettings();
         var old = root.GetComponent<SalazarAmbience>();
         if (old != null) UnityEngine.Object.DestroyImmediate(old);
         var amb = root.gameObject.AddComponent<SalazarAmbience>();
@@ -91,6 +107,9 @@ public static partial class SalazarInstaller
         if (m == null) Debug.LogWarning("[Salazar] VERIFY AUDIO (warning): " + MixerPath + " does not exist (no routing; sounds still play). Run Tools > Basilisk > Final Polish > Audio > Create the Salazar audio mixer.");
         else if (!HasGroups(m)) { Debug.LogError("[Salazar] VERIFY AUDIO: the mixer lacks one of the groups Music / Ambience / SFX / UI."); problems++; }
         else Debug.Log("[Salazar] VERIFY AUDIO: mixer with Music, Ambience, SFX, UI groups found (Resources/SalazarAudio).");
+        var ms = AssetDatabase.LoadAssetAtPath<SalazarMusicSettings>(MusicSettingsPath);
+        if (ms == null) { Debug.LogError("[Salazar] VERIFY AUDIO: the music settings asset " + MusicSettingsPath + " is missing. Run Install All."); problems++; }
+        else Debug.Log("[Salazar] VERIFY AUDIO: music settings: Basilisk Music = " + (ms.basiliskMusic != null ? ms.basiliskMusic.name : "(empty: built-in fallback)") + ", Treasure Music = " + (ms.treasureMusic != null ? ms.treasureMusic.name : "(empty: built-in fallback)") + ".");
         var amb = UnityEngine.Object.FindFirstObjectByType<SalazarAmbience>(FindObjectsInactive.Include);
         if (amb == null) { Debug.LogError("[Salazar] VERIFY AUDIO: SalazarAmbience (kept empty since V6) is not in the scene."); problems++; }
         string[] files = Directory.Exists(MixerFolder) ? Directory.GetFiles(MixerFolder) : new string[0];

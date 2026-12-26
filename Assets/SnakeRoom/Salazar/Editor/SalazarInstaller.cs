@@ -26,7 +26,7 @@ public static partial class SalazarInstaller
     const string LayerName = "SalazarKey";
     const string LayerAsset = "Assets/XRI/Settings/Resources/InteractionLayerSettings.asset";
     const float WheelX = 32.3f, WheelZ = 1.9f;
-    const string Tag = "[FINAL POLISH INSTALL V7.1]";
+    const string Tag = "[FINAL POLISH INSTALL V8]";
     const string CorMat = "Assets/SnakeRoom/Materials/Stage16/";   // the corridor's own materials
 
     static readonly Color Green = new Color(0.36f, 0.82f, 0.52f, 1f);     // soft Slytherin green (not neon)
@@ -48,6 +48,8 @@ public static partial class SalazarInstaller
         }
         if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
 
+        Debug.Log(Tag + " Rebuilding the Opening and Intro scenes (V8)...");
+        RebuildFlowScenes();                      // generated scenes: rebuilt from scratch, so no duplicates. Afterwards the Basilisk scene is opened below.
         Debug.Log(Tag + " Building the Salazar puzzle...");
         int layer = EnsureLayer();
         if (layer < 1) return;
@@ -247,11 +249,11 @@ public static partial class SalazarInstaller
         // two gears above the wheel, linked to it (they turn with it, in opposite directions)
         var gearA = MakeGear(mt, "GearA", new Vector3(-0.55f, wy + 0.95f, -0.03f), 0.26f, 10, darkBronzeMat, goldMat);
         var gearB = MakeGear(mt, "GearB", new Vector3(0.05f, wy + 1.02f, -0.03f), 0.2f, 8, darkBronzeMat, goldMat);
-        // V7: a soft halo behind the wheel (dark until the key is in the socket) and a dim golden ring on the floor under it, the "spell" that holds the wheel in the air.
+        // V7 had a big soft halo here ("WheelAura", a 2.3 m glow disc that always turned towards the player's eyes, 10 cm behind the wheel). V8 ROOT CAUSE of the green body seen from the side:
+        // a camera-facing disc is never parallel to the wheel, so seen from the side it cut straight THROUGH the wheel's body and (additive) painted a green band over it.
+        // It is gone. The light now comes only from the eight emerald glows (small flat discs that lie in the wheel's own plane, in front of each gem: edge-on and invisible from the side)
+        // and from the sparkles the wheel throws when the key goes in. A dim golden ring on the floor under the wheel (the "spell" that holds it in the air) stays.
         // Nothing here moves: the wheel's axis is a real HingeJoint fixed in the world (see below).
-        var aura = AddGlow(mt, "WheelAura", new Vector3(0f, wy, -0.1f), 2.3f, false, true, glowMat, new Color(0.5f, 1f, 0.6f, 1f), 0f, 0f);
-        aura.startLevel = 0f;
-        aura.maxIntensity = 0.8f;
         var floorRing = AddGlow(rt, "WheelFloorRing", new Vector3(WheelX, 0.03f, WheelZ + 0.05f), 1.9f, true, false, glowMat, new Color(1f, 0.82f, 0.4f, 1f), 0f, 0f);
         floorRing.transform.localEulerAngles = new Vector3(90f, 0f, 0f);
         floorRing.startLevel = 0.4f;
@@ -307,7 +309,7 @@ public static partial class SalazarInstaller
         wheel.gearRatio = new[] { -1.6f, 2.0f };
         wheel.door = exitDoor;
         wheel.handleGlows = handleGlows;
-        wheel.aura = aura;
+        wheel.aura = null;                                  // V8: no big halo plane (see above)
 
         // ---- the conductor
         var spot = new GameObject("TestSpot");
@@ -358,7 +360,7 @@ public static partial class SalazarInstaller
     }
 
     [MenuItem("Tools/Basilisk/Final Polish/Show installer version")]
-    public static void ShowVersion() { Debug.Log(Tag + " This is the V7.1 installer (cage around the real book, shield by hand, abyss, key slot, wheel, snakes, window, audio)."); }
+    public static void ShowVersion() { Debug.Log(Tag + " This is the V8 installer (cage around the real book, shield by hand, abyss, key slot, wheel, snakes, window, audio, music slots, new opening + intro scenes)."); }
 
     [MenuItem("Tools/Basilisk/Final Polish/Test/1) Jump to the treasure room (Play mode)")]
     public static void TestJump() { RunTest("jump"); }
@@ -393,7 +395,7 @@ public static partial class SalazarInstaller
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             active = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
         }
-        Debug.Log("[FINAL POLISH VERIFY V7.1] checking: treasure room, cage, shield, abyss, audio, window");
+        Debug.Log("[FINAL POLISH VERIFY V8] checking: treasure room, cage, shield, abyss, audio, window");
         int problems = 0;
         GameObject root = FindRootObject(active);
         if (root == null) { Debug.LogError("[Salazar] VERIFY: the root \"" + RootName + "\" is not in the scene. Run the installer."); return; }
@@ -499,7 +501,8 @@ public static partial class SalazarInstaller
                 if (Mathf.Abs(lp.x - WheelX) > 0.3f || Mathf.Abs(lp.z - WheelZ) > 0.3f) { Debug.LogError("[Salazar] VERIFY: the wheel is not at its V7 place (x " + WheelX + ", z " + WheelZ + ") but at " + lp.ToString("0.00") + ". Run Install All again."); problems++; }
                 else Debug.Log("[Salazar] VERIFY: floating wheel at " + lp.ToString("0.00") + ", HingeJoint fixed to the world, position frozen: OK.");
             }
-            if (wheelV.aura == null) { Debug.LogError("[Salazar] VERIFY: the wheel's halo is missing."); problems++; }
+            if (FindDeep(root.transform, "WheelAura") != null) { Debug.LogError("[Salazar] VERIFY: the old big halo plane \"WheelAura\" is still in the room (it painted the wheel's body green from the side). Run Install All again."); problems++; }
+            else Debug.Log("[Salazar] VERIFY: no big halo plane behind the wheel (V8); " + (wheelV.gems != null ? wheelV.gems.Length : 0) + " emerald glows light the stones only.");
         }
         var altarV = FindDeep(root.transform, "Altar");
         if (altarV == null || (root.transform.parent != null ? root.transform.parent.InverseTransformPoint(altarV.position) : altarV.position).z > 4f) { Debug.LogError("[Salazar] VERIFY: the key altar is not on the right side of the room."); problems++; }
@@ -508,6 +511,9 @@ public static partial class SalazarInstaller
         VerifyWindow(ref problems);
         VerifyCage(ref problems);
         VerifyShield(ref problems);
+        VerifyWindowCandles(root.transform, ref problems);
+        VerifyV8Misc(ref problems);
+        VerifyFlowV8(ref problems);
 
         // nothing that moves may be static
         int statics = 0;
@@ -686,10 +692,11 @@ public static partial class SalazarInstaller
         // torches on the walls: a bronze bowl on a bracket, a small flame (four crossed quads, the corridor's own flame material) and a warm halo
         Sconce(room, new Vector3(29.6f, 2.0f, 0.3f), new Vector3(0, 0, 1), bronze, flame, glow);
         Sconce(room, new Vector3(34.0f, 2.0f, 0.3f), new Vector3(0, 0, 1), bronze, flame, glow);
-        Sconce(room, new Vector3(29.8f, 2.0f, 7.7f), new Vector3(0, 0, -1), bronze, flame, glow);
-        Sconce(room, new Vector3(33.6f, 2.0f, 7.7f), new Vector3(0, 0, -1), bronze, flame, glow);
+        // V8: the two south candles stand SYMMETRICALLY on both sides of the picture frame (frame centre x 32.3, half width 0.89 m): same height (2.0), same distance 1.3 m from the
+        // centre line (0.41 m from the frame's edge), and neither flame nor holder is in front of the picture (the old extra one at x 31.6 hid its left part).
+        Sconce(room, new Vector3(WindowCx - WindowSconceDx, 2.0f, 7.7f), new Vector3(0, 0, -1), bronze, flame, glow, 1.3f);      // a small halo: it never veils the picture
+        Sconce(room, new Vector3(WindowCx + WindowSconceDx, 2.0f, 7.7f), new Vector3(0, 0, -1), bronze, flame, glow, 1.3f);
         Sconce(room, new Vector3(35.2f, 2.0f, 1.5f), new Vector3(-1, 0, 0), bronze, flame, glow);
-        Sconce(room, new Vector3(31.6f, 2.0f, 7.7f), new Vector3(0, 0, -1), bronze, flame, glow);
         Sconce(room, new Vector3(31.6f, 2.0f, 0.3f), new Vector3(0, 0, 1), bronze, flame, glow);
         Sconce(room, new Vector3(28.8f, 2.0f, 1.2f), new Vector3(1, 0, 0), bronze, flame, glow);
         Sconce(room, new Vector3(28.8f, 2.0f, 6.8f), new Vector3(1, 0, 0), bronze, flame, glow);
@@ -750,7 +757,7 @@ public static partial class SalazarInstaller
         AddSnake(parent, name, path, 0.034f, skin, eyes, 80);
     }
 
-    static void Sconce(Transform parent, Vector3 flamePos, Vector3 intoRoom, Material bronze, Material flame, Material glow)
+    static void Sconce(Transform parent, Vector3 flamePos, Vector3 intoRoom, Material bronze, Material flame, Material glow, float haloSize = 3.4f)
     {
         var t = new GameObject("Sconce").transform;
         t.SetParent(parent, false);
@@ -767,7 +774,7 @@ public static partial class SalazarInstaller
             q.transform.localPosition = Vector3.zero;
         }
         f.gameObject.AddComponent<SalazarFlicker>();
-        var halo = AddGlow(t, "Halo", Vector3.zero, 3.4f, false, true, glow, new Color(1f, 0.7f, 0.36f, 1f), 0f, 0f);
+        var halo = AddGlow(t, "Halo", Vector3.zero, haloSize, false, true, glow, new Color(1f, 0.7f, 0.36f, 1f), 0f, 0f);
         halo.startLevel = 0.6f;
         halo.pulse = 0.15f;
     }

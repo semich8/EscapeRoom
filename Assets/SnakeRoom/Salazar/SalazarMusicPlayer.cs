@@ -22,7 +22,7 @@ public class SalazarMusicPlayer : MonoBehaviour
 
     AudioSource m_Castle, m_Treasure;
     Task<float[]> m_CastleTask, m_TreasureTask;
-    float m_CastleLevel, m_TreasureLevel;
+    float m_CastleLevel, m_TreasureLevel, m_CastleGain = 1f, m_TreasureGain = 1f;
     Zone m_Zone = Zone.Silent, m_Logged = Zone.Silent;
     bool m_SilentScene = true;
     float m_NextRoomCheck;
@@ -60,9 +60,21 @@ public class SalazarMusicPlayer : MonoBehaviour
         DontDestroyOnLoad(gameObject);
         m_Castle = MakeSource("Castle");
         m_Treasure = MakeSource("Treasure");
-        var realTreasure = SalazarFx.MusicClip(null);        // a real recording named Salazar_Music, if the project has one
-        if (realTreasure != null) m_Treasure.clip = realTreasure; else m_TreasureTask = Task.Run(() => SalazarFx.MusicData());
-        m_CastleTask = Task.Run(() => SalazarCastleMusic.Data());     // made from maths on worker threads (no hitch)
+        // V8: the two pieces you may choose yourself: first the settings asset (drag a file into its field), then a file named BasiliskMusic / TreasureMusic in Resources/SalazarAudio,
+        // and only if there is none, the built-in (synthesized) music as a fallback, so the game is never silent.
+        var settings = Resources.Load<SalazarMusicSettings>("SalazarAudio/SalazarMusicSettings");
+        AudioClip bas = settings != null ? settings.basiliskMusic : null;
+        if (bas == null) bas = SalazarBus.Override("BasiliskMusic");
+        AudioClip tre = settings != null ? settings.treasureMusic : null;
+        if (tre == null) tre = SalazarBus.Override("TreasureMusic");
+        m_CastleGain = settings != null ? settings.basiliskVolume : 1f;
+        m_TreasureGain = settings != null ? settings.treasureVolume : 1f;
+        if (bas != null) { m_Castle.clip = bas; Debug.Log("[Music] Basilisk music: YOUR file \"" + bas.name + "\"."); }
+        else { m_CastleTask = Task.Run(() => SalazarCastleMusic.Data()); Debug.Log("[Music] Basilisk music: no file chosen, the built-in music is the fallback."); }     // made from maths on worker threads (no hitch)
+        if (tre == null) tre = SalazarFx.MusicClip(null);    // an older drop-in recording named Salazar_Music, if the project has one
+        else Debug.Log("[Music] Treasure music: YOUR file \"" + tre.name + "\".");
+        if (tre != null) m_Treasure.clip = tre;
+        else { m_TreasureTask = Task.Run(() => SalazarFx.MusicData()); Debug.Log("[Music] Treasure music: no file chosen, the built-in music is the fallback."); }
         SceneManager.sceneLoaded += OnSceneLoaded;
         OnSceneLoaded(SceneManager.GetActiveScene(), LoadSceneMode.Single);
         Debug.Log("[Music] The music system was created (one copy, survives scene changes, two loops: castle + treasure).");
@@ -127,8 +139,8 @@ public class SalazarMusicPlayer : MonoBehaviour
         if (m_Castle.clip == null) castleWant = 0f;
         m_CastleLevel = Mathf.MoveTowards(m_CastleLevel, castleWant, step);
         m_TreasureLevel = Mathf.MoveTowards(m_TreasureLevel, treasureWant, step);
-        Apply(m_Castle, m_CastleLevel);
-        Apply(m_Treasure, m_TreasureLevel);
+        Apply(m_Castle, m_CastleLevel * m_CastleGain);
+        Apply(m_Treasure, m_TreasureLevel * m_TreasureGain);
     }
 
     static void Apply(AudioSource s, float level)

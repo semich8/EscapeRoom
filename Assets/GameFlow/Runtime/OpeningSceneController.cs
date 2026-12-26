@@ -28,8 +28,11 @@ public class OpeningSceneController : MonoBehaviour
         var parent = audioParent != null ? audioParent : transform;
         var music = GameFlowAudio.Music("Music_Opening");
         if (music != null) { m_Music = GameFlowAudio.Make(parent, "Music", music, true, 0.5f, false); m_Music.Play(); }
-        var fire = GameFlowAudio.Make(parent, "CandleCrackle", GameFlowAudio.Fire(), true, 0.22f, true, 1.5f, 10f);
+        // V8: a gentle fire-and-candles background, for this scene only (the harsh fire loop of the Basilisk room stays removed)
+        var fire = GameFlowAudio.Make(parent, "CandleCrackle", GameFlowAudio.SoftFire(), true, 0.45f, true, 3f, 14f);
+        fire.spatialBlend = 0.4f;
         fire.transform.localPosition = new Vector3(0f, 1.5f, 0.5f);
+        SalazarBus.Route(fire, SalazarBus.Bus.Ambience);
         fire.Play();
         m_Click = GameFlowAudio.Make(parent, "Click", GameFlowAudio.Click(), false, 0.8f, false);
 

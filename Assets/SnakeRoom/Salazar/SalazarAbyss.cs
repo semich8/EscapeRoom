@@ -31,7 +31,7 @@ public class SalazarAbyss : MonoBehaviour
     public float fallCameraY = 0.3f;
 
     [Header("Texts (Hebrew)")]
-    public string msgHint = "הרצפה קרסה! דחפו את הג'ויסטיק הימני קדימה, כוונו אל משטח האבן הזוהר ושחררו כדי לעבור.";
+    // V8: the message "הרצפה קרסה! דחפו את הג'ויסטיק ..." was removed completely (only the explanation below is shown; the repeat hint msgHint2 is unchanged).
     public string msgHint2 = "החזיקו את הג'ויסטיק הימני קדימה, כוונו את הקרן אל המשטח הזוהר הבא, ושחררו.";
     public string msgBlocked = "כל עוד המים בתעלה זורמים, קסם הטלפורטציה לא יפעל.";
     public string msgFrozen = "זרימת המים נעצרה. קסם הטלפורטציה זמין כעת!";
@@ -229,9 +229,8 @@ public class SalazarAbyss : MonoBehaviour
 
     IEnumerator ExplainThenHint()
     {
-        SnakeRoomUtil.Say(msgExplain, 5f);                 // first the story ...
-        yield return new WaitForSeconds(5.6f);
-        SnakeRoomUtil.Say(msgHint, 7f);                    // ... then the controller instruction
+        SnakeRoomUtil.Say(msgExplain, 5f);                 // V8: only the story line; the old controller instruction after it was removed
+        yield return null;
     }
 
     void AddTask()

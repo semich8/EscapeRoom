@@ -12,6 +12,7 @@ using UnityEngine.Rendering.Universal;
 public static partial class SalazarInstaller
 {
     const string WindowName = "LivingWindow";
+    const float WindowCx = 32.3f, WindowSconceDx = 1.3f;          // V8: the picture's centre x in the room's frame, and the south candles' distance from it
 
     static Material MakeUnlit(string name, Color c)
     {
@@ -100,7 +101,7 @@ public static partial class SalazarInstaller
         var quad = Resources.GetBuiltinResource<Mesh>("Quad.fbx");
 
         // ---- the frame on the south wall (inner face of the wall at z 8.0), between the two south pillars
-        float cx = 32.3f, cy = 1.95f, wz = 7.93f;
+        float cx = WindowCx, cy = 1.95f, wz = 7.93f;
         var win = new GameObject(WindowName).transform;
         win.SetParent(rt, false);
         win.localPosition = new Vector3(cx, cy, wz);
@@ -205,11 +206,14 @@ public static partial class SalazarInstaller
         var clip = new AnimationClip { name = name, frameRate = 30f };
         clip.legacy = false;
         const float T = 40f;
-        // the camera: a slow flight towards the castle and back, a gentle sway and a slow turn (every curve ends where it began, so the loop is seamless)
-        Curve(clip, "Cam", "m_LocalPosition.x", 0f, -7f, 0f, 7f, 0f, T);
-        Curve(clip, "Cam", "m_LocalPosition.y", 24f, 30f, 25f, 31f, 24f, T);
-        Curve(clip, "Cam", "m_LocalPosition.z", 0f, 14f, 30f, 14f, 0f, T);
-        Curve(clip, "Cam", "localEulerAnglesRaw.y", 0f, -6f, 0f, 6f, 0f, T);
+        // the camera: a slow flight towards the castle and back, a gentle sway and a slow turn (every curve ends where it began, so the loop is seamless).
+        // V8: the movement is about twice as big as in V7 (same slow 40 s loop), so it is clearly a CAMERA moving through the scene and not a still picture:
+        // the camera drifts 14 units sideways, rises, flies 46 units towards the castle (it stands 112 away) and turns 10 degrees; units are of the 1:50 miniature.
+        Curve(clip, "Cam", "m_LocalPosition.x", 0f, -14f, 0f, 14f, 0f, T);
+        Curve(clip, "Cam", "m_LocalPosition.y", 24f, 33f, 26f, 34f, 24f, T);
+        Curve(clip, "Cam", "m_LocalPosition.z", 0f, 24f, 46f, 24f, 0f, T);
+        Curve(clip, "Cam", "localEulerAnglesRaw.y", 0f, -10f, 0f, 10f, 0f, T);
+        Curve(clip, "Cam", "localEulerAnglesRaw.x", 4f, 7f, 4f, 7f, 4f, T);
         // the clouds drift to the side and back
         Curve(clip, "Clouds", "m_LocalPosition.x", 0f, 22f, 0f, -22f, 0f, T);
         var settings = AnimationUtility.GetAnimationClipSettings(clip);
@@ -247,6 +251,11 @@ public static partial class SalazarInstaller
                 int curves = AnimationUtility.GetCurveBindings(clip).Length;
                 Debug.Log("[Salazar] VERIFY WINDOW: clip " + clip.name + ": " + curves + " curves, " + clip.length.ToString("0.0") + " s, loop=" + clip.isLooping);
                 if (curves < 3) { Debug.LogError("[Salazar] VERIFY WINDOW: the view clip is empty or too small."); problems++; }
+                // V8: the clip must move the CAMERA object itself (path "Cam"), not only the clouds
+                int camCurves = 0;
+                foreach (var bnd in AnimationUtility.GetCurveBindings(clip)) if (bnd.path == "Cam") camCurves++;
+                if (camCurves < 3) { Debug.LogError("[Salazar] VERIFY WINDOW: the clip has only " + camCurves + " curves on the camera (\"Cam\"); the picture would not look like a moving camera."); problems++; }
+                else Debug.Log("[Salazar] VERIFY WINDOW: the clip moves the camera itself with " + camCurves + " curves (position and rotation).");
             }
         if (w.window == null) { Debug.LogError("[Salazar] VERIFY WINDOW: the picture surface is missing."); problems++; }
         if (problems == before) Debug.Log("[Salazar] VERIFY WINDOW: OK. How it looks and how fast it runs must be checked in Play mode and on the headset.");

@@ -155,14 +155,16 @@ public class SalazarShieldGrab : MonoBehaviour
         if (!m_TextsSet) SetVrTexts();
         SyncHints();
         // V7: the handle appears on the rim only when the shield stands on the pedestal (after its landing); before that it is hidden
-        bool handleWanted = shield.IsPlaced && m_Locked && shield.LandingHintDone;
+        // V8 root cause: the old condition also asked for m_Locked (set only when the shield was put into the socket BY HAND in a headset) and for the landing hint to be done.
+        // On the PC (and whenever the shield lands without the hand socket) m_Locked was never true, so the handle stayed hidden for ever. Now: visible as soon as the shield stands on the pedestal.
+        bool handleWanted = shield.IsPlaced;
         var handleT = transform.Find("SalazarShieldHandle");
         if (handleT != null && handleT.gameObject.activeSelf != handleWanted) handleT.gameObject.SetActive(handleWanted);
         if (handleWanted) { if (!m_HandleDone) PlaceHandle(); } else m_HandleDone = false;
         if (shield.IsPlaced) m_SawPlaced = true;
         if (m_Locked && m_SawPlaced && !shield.IsPlaced) { m_Locked = false; m_SawPlaced = false; }      // the room was reset
         bool carryWant = shield.IsCarried && !shield.IsPlaced && !m_Locked;
-        bool aimWant = shield.IsPlaced && m_Locked && HandMode;          // the handle of the placed shield (VR / simulated VR only)
+        bool aimWant = shield.IsPlaced && HandMode;          // the handle of the placed shield (VR / simulated VR only)
         bool want = carryWant || aimWant;
         if (carryWant && m_LiftedAt < 0f) { m_LiftedAt = Time.time; m_Hinted = false; }
         if (!carryWant) m_LiftedAt = -1f;

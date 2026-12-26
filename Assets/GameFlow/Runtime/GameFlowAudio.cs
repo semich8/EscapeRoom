@@ -181,6 +181,53 @@ public static class GameFlowAudio
         return s_Ignite = Finish("Ignite", d);
     }
 
+    static AudioClip s_SoftFire;
+
+    /// <summary>
+    /// V8: a gentle, pleasant fire-and-candles background for the OPENING scene only (the harsh fire loop that was removed from the Basilisk room stays removed; Fire() is still silent).
+    /// 28 s long, so no short pattern repeats: a soft low rustle that breathes slowly, with sparse, quiet, irregular little crackles (never a rhythm) and an occasional soft pop.
+    /// A real recording can replace it: put an AudioClip named Sfx_OpeningFire into Assets/GameFlow/Resources/GameFlowAudio/.
+    /// </summary>
+    public static AudioClip SoftFire()
+    {
+        if (s_SoftFire != null) return s_SoftFire;
+        var file = Music("Sfx_OpeningFire"); if (file != null) return s_SoftFire = file;
+        float len = 28f; int n = (int)(len * SR); var d = new float[n];
+        var rnd = new System.Random(2026);
+        float lp1 = 0f, lp2 = 0f, tick = 0f, tickPh = 0f, tickF = 2000f, pop = 0f, popPh = 0f;
+        for (int i = 0; i < n; i++)
+        {
+            float t = i / (float)SR;
+            float white = (float)(rnd.NextDouble() * 2.0 - 1.0);
+            lp1 += (white - lp1) * 0.035f;                           // a soft, low rustle (like air moving through embers)
+            lp2 += (lp1 - lp2) * 0.12f;
+            float breath = 0.55f + 0.25f * Mathf.Sin(t * 6.2832f * 0.11f) + 0.2f * Mathf.Sin(t * 6.2832f * 0.29f + 1.3f);
+            float bed = lp2 * 5.5f * breath;
+            // quiet little crackles: about two a second, at random moments and random loudness
+            if (rnd.NextDouble() < 2.2 / SR) { tick = 0.05f + (float)rnd.NextDouble() * 0.28f; tickF = 1200f + (float)rnd.NextDouble() * 2600f; tickPh = 0f; }
+            tick *= 0.9965f - 0.004f * (tickF / 4000f);
+            tickPh += 6.2832f * tickF / SR;
+            float crack = (Mathf.Sin(tickPh) * 0.5f + white * 0.5f) * tick;
+            // and now and then one soft, low pop
+            if (rnd.NextDouble() < 0.12 / SR) { pop = 0.25f + (float)rnd.NextDouble() * 0.2f; popPh = 0f; }
+            pop *= 0.9992f;
+            popPh += 6.2832f * 170f / SR;
+            float pp = Mathf.Sin(popPh) * pop * 0.8f;
+            float edge = Mathf.Clamp01(t / 0.4f) * Mathf.Clamp01((len - t) / 0.4f);      // soft ends: no click where the loop closes
+            d[i] = (bed * 0.55f + crack * 0.35f + pp) * edge;
+        }
+        // keep it quiet and mellow: a last gentle low-pass
+        float lpF = 0f;
+        for (int i = 0; i < n; i++) { lpF += (d[i] - lpF) * 0.55f; d[i] = lpF; }
+        float peak = 0.0001f;
+        for (int i = 0; i < n; i++) peak = Mathf.Max(peak, Mathf.Abs(d[i]));
+        float k = 0.5f / peak;
+        for (int i = 0; i < n; i++) d[i] *= k;
+        var clip = AudioClip.Create("OpeningSoftFire", n, 1, SR, false);
+        clip.SetData(d, 0);
+        return s_SoftFire = clip;
+    }
+
     /// <summary>A 3D source (spatialBlend 1) or 2D (0).</summary>
     public static AudioSource Make(Transform parent, string name, AudioClip clip, bool loop, float volume, bool spatial, float minDistance = 1.5f, float maxDistance = 14f)
     {
