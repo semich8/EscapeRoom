@@ -38,6 +38,8 @@ public static partial class SalazarInstaller
         var bronze = MakeSolid("Cage_Bronze", new Color(0.50f, 0.32f, 0.14f));
         var gold = MakeSolid("Cage_Gold", new Color(0.96f, 0.75f, 0.28f));
         var emerald = MakeSolid("Cage_Emerald", new Color(0.07f, 0.55f, 0.30f));
+        var crystalIdle = MakeUnlit("Cage_CrystalIdle", new Color(0.06f, 0.38f, 0.22f));      // V5: unlit = even brightness from every side
+        var crystalCharged = MakeUnlit("Cage_CrystalCharged", new Color(0.55f, 1f, 0.75f));
         var lockMat = MakeSolid("Cage_LockCrystal", new Color(0.55f, 0.12f, 0.38f));
 
         // ---- the Animator: two real clips + a controller
@@ -130,7 +132,7 @@ public static partial class SalazarInstaller
         cGo.transform.SetParent(pt, false);
         cGo.transform.localPosition = new Vector3(sx, 1.00f, cz);      // SalazarCage.Relocate sets the real place at run time
         cGo.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);       // lies along x, pointing at the cage
-        var cBody = CrystalMesh("Body", cGo.transform, meshCrystal, emerald);
+        var cBody = CrystalMesh("Body", cGo.transform, meshCrystal, crystalIdle);
         var cBox = cGo.AddComponent<BoxCollider>();
         cBox.size = new Vector3(0.15f, 0.34f, 0.15f);
         var rb = cGo.AddComponent<Rigidbody>();
@@ -145,6 +147,8 @@ public static partial class SalazarInstaller
         crystal.grab = cGrab;
         crystal.glow = cGlow;
         crystal.body = cBody;
+        crystal.idleMat = crystalIdle;
+        crystal.chargedMat = crystalCharged;
 
         // ---- three lock crystals on bronze posts (between the stand and the cage, easy to hit)
         var locks = new SalazarLock[3];

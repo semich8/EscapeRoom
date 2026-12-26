@@ -92,28 +92,29 @@ public static partial class SalazarInstaller
         if (rb == null) rb = shield.gameObject.AddComponent<Rigidbody>();
         rb.isKinematic = true;
         rb.useGravity = false;
-        // the handle (V4): a gold grip bar on the shield's face, with its own sphere collider; the placed shield is aimed by holding it
+        // the handle (V5): a short U-shaped grip in dark bronze (two posts and a cross bar, with real thickness), lying across the shield's face inside its outline.
+        // It does not glow. A small component keeps its size constant whatever the shield's scale is.
         RemoveNamed(scene, "SalazarShieldHandle");
         var handleGo = new GameObject("SalazarShieldHandle");
         handleGo.transform.SetParent(shield.transform, false);
         var sb = new Bounds(shield.transform.position, Vector3.zero);
         foreach (var rr in shield.GetComponentsInChildren<Renderer>(true)) if (!(rr is ParticleSystemRenderer)) sb.Encapsulate(rr.bounds);
-        float faceR = Mathf.Max(0.15f, Mathf.Min(sb.extents.x, sb.extents.z) * 0.55f);
-        float upExt = Mathf.Abs(Vector3.Dot(sb.extents, shield.transform.up));
-        handleGo.transform.position = shield.transform.position + shield.transform.up * (Mathf.Min(upExt, 0.3f) + 0.035f) + shield.transform.forward * faceR * 0.35f;
+        float faceR = Mathf.Max(0.12f, Mathf.Min(sb.extents.x, sb.extents.z));
+        float upExt = Mathf.Min(Mathf.Abs(Vector3.Dot(sb.extents, shield.transform.up)), 0.3f);
+        handleGo.transform.position = shield.transform.position + shield.transform.up * upExt + shield.transform.forward * faceR * 0.45f;
         handleGo.transform.rotation = shield.transform.rotation;
-        Vector3 ls = shield.transform.lossyScale;
-        System.Func<Vector3, Vector3> inv = w => new Vector3(w.x / Mathf.Max(0.0001f, Mathf.Abs(ls.x)), w.y / Mathf.Max(0.0001f, Mathf.Abs(ls.y)), w.z / Mathf.Max(0.0001f, Mathf.Abs(ls.z)));
-        var hGold = MakeSolid("Shield_HandleGold", new Color(0.96f, 0.75f, 0.28f));
-        var hBronze = MakeSolid("Shield_HandleBronze", new Color(0.50f, 0.32f, 0.14f));
-        var bar = Prim(PrimitiveType.Cylinder, "Bar", handleGo.transform, Vector3.zero, inv(new Vector3(0.035f, 0.11f, 0.035f)), hGold, false, new Vector3(0f, 0f, 90f));
+        handleGo.AddComponent<SalazarCounterScale>();                       // net scale 1 (world metres) even if the shield is scaled
+        var hBronze = MakeSolid("Shield_HandleBronze", new Color(0.55f, 0.38f, 0.14f));
+        float hw = Mathf.Clamp(faceR * 0.7f, 0.09f, 0.16f);                 // total width of the U
+        const float hh = 0.045f, th = 0.022f;                               // height above the face, thickness
         foreach (float sx in new[] { -1f, 1f })
-        {
-            Prim(PrimitiveType.Sphere, "Cap", handleGo.transform, inv(new Vector3(sx * 0.11f, 0f, 0f)), inv(Vector3.one * 0.05f), hGold, false, null);
-            Prim(PrimitiveType.Cylinder, "Post", handleGo.transform, inv(new Vector3(sx * 0.08f, -0.018f, 0f)), inv(new Vector3(0.02f, 0.02f, 0.02f)), hBronze, false, null);
-        }
+            Prim(PrimitiveType.Cylinder, "Post", handleGo.transform, new Vector3(sx * hw * 0.5f, hh * 0.5f, 0f), new Vector3(th, hh * 0.5f, th), hBronze, false, null);
+        Prim(PrimitiveType.Cylinder, "CrossBar", handleGo.transform, new Vector3(0f, hh, 0f), new Vector3(th, hw * 0.5f + th * 0.5f, th), hBronze, false, new Vector3(0f, 0f, 90f));
+        foreach (float sx in new[] { -1f, 1f })
+            Prim(PrimitiveType.Sphere, "Corner", handleGo.transform, new Vector3(sx * hw * 0.5f, hh, 0f), Vector3.one * th * 1.15f, hBronze, false, null);
         var hc = handleGo.AddComponent<SphereCollider>();
-        hc.radius = 0.14f / Mathf.Max(0.0001f, Mathf.Max(Mathf.Abs(ls.x), Mathf.Abs(ls.y), Mathf.Abs(ls.z)));      // a forgiving grab area (about 14 cm)
+        hc.center = new Vector3(0f, hh * 0.6f, 0f);
+        hc.radius = 0.10f;                                                  // a forgiving grab area (10 cm, in world metres thanks to SalazarCounterScale)
         var grab = shield.gameObject.AddComponent<XRGrabInteractable>();
         grab.movementType = XRBaseInteractable.MovementType.Instantaneous;
         grab.interactionLayers = grabMask;

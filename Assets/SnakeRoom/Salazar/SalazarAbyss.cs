@@ -2,6 +2,7 @@ using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.XR.Interaction.Toolkit.Locomotion.Teleportation;
+using System.Collections.Generic;
 
 /// <summary>
 /// The collapsed part of the corridor, between the end door of the corridor and the treasure room: the floor is gone, three safe stone
@@ -22,12 +23,17 @@ public class SalazarAbyss : MonoBehaviour
     [Tooltip("Half of each safe floor's length (x).")]
     public float[] safeHalfLength;
     public TeleportationAnchor[] anchors;            // the real toolkit anchors (A, B, C, landing)
+    public SalazarGate gate;                         // V5: closed until the water channel is frozen
+    public SalazarGlow[] ringGlows;                  // the green rings of the anchors (same order)
     [Tooltip("Camera height (corridor coordinates) below which the player counts as falling.")]
     public float fallCameraY = 0.3f;
 
     [Header("Texts (Hebrew)")]
     public string msgHint = "הרצפה קרסה! דחפו את הג'ויסטיק הימני קדימה, כוונו אל משטח האבן הזוהר ושחררו כדי לעבור.";
     public string msgHint2 = "החזיקו את הג'ויסטיק הימני קדימה, כוונו את הקרן אל המשטח הזוהר הבא, ושחררו.";
+    public string msgBlocked = "כל עוד המים בתעלה זורמים, קסם הטלפורטציה לא יפעל.";
+    public string msgFrozen = "זרימת המים נעצרה. קסם הטלפורטציה זמין כעת!";
+    public string msgExplain = "אבני המעבר הקסומות מאפשרות להשתגר מאבן לאבן.";
     public string msgFall = "נפלתם! חזרתם למשטח הבטוח האחרון.";
     public string taskText = "חצו את התהום בעזרת טלפורט";
     public float hint2Seconds = 25f;
@@ -36,6 +42,11 @@ public class SalazarAbyss : MonoBehaviour
     public int FallCount { get; private set; }
     public static SalazarAbyss Instance { get; private set; }
 
+    public bool TeleportEnabled { get; private set; }
+    bool m_Opened, m_FrozenSaid;
+    float m_RingLevel;
+    SnakeRoomFreezable m_Water;
+    string m_OrigTask, m_OrigHint;
     int m_Last;                                      // index of the last safe spot
     bool m_Recovering, m_Hinted, m_TaskAdded;
     float m_StandSince = -1f, m_NextHint2;
@@ -44,8 +55,78 @@ public class SalazarAbyss : MonoBehaviour
     void Awake() { Instance = this; }
     void OnDestroy() { if (Instance == this) Instance = null; }
 
+    static bool WaterFrozen { get { return SnakeRoomFreezable.All.Count > 0 && SnakeRoomFreezable.All[0].IsFrozen; } }
+
+    /// <summary>The magic of teleportation works only after the channel's water has stopped flowing; until then the rings are dark and the anchors do not accept the teleport ray.</summary>
+    void UpdateMagic()
+    {
+        if (m_Water == null && SnakeRoomFreezable.All.Count > 0)
+        {
+            m_Water = SnakeRoomFreezable.All[0];
+            m_Water.blockedMessage = msgBlocked;           // shown when the player reaches the channel (it does not name the spell)
+            m_OrigTask = m_Water.taskText;
+            m_OrigHint = m_Water.hintMessage;
+            Debug.Log("[Salazar] ABYSS: the water channel was found; teleportation stays off until it is frozen.");
+        }
+        if (m_Water != null && !m_Water.IsFrozen)
+        {
+            // the channel's task and its Glacius hint belong AFTER the book was read (the HUD must not show future tasks)
+            var room = SnakeRoomController.Current;
+            bool learned = room != null && room.BookLearned;
+            m_Water.taskText = learned ? m_OrigTask : "";
+            m_Water.hintMessage = learned ? m_OrigHint : "";
+        }
+        if (!m_Opened && WaterFrozen)
+        {
+            m_Opened = true;
+            TeleportEnabled = true;
+            if (gate != null) gate.Open();
+            SnakeRoomUtil.Say(msgFrozen, 6f);
+            Debug.Log("[Salazar] ABYSS: the water is frozen -> the gate opens, the teleport stones wake up.");
+        }
+        // the rings light up gradually (after the freeze); before it they are dark
+        float want = TeleportEnabled ? 1f : 0f;
+        m_RingLevel = Mathf.MoveTowards(m_RingLevel, want, Time.deltaTime / 3f);
+        // only the NEXT stone ahead accepts the teleport ray (no free teleporting, no skipping stones)
+        int next = -1;
+        var cam = Camera.main;
+        if (cam != null && anchors != null)
+        {
+            float x = Local(cam.transform.position).x;
+            for (int i = 0; i < anchors.Length; i++)
+                if (anchors[i] != null && Local(anchors[i].transform.position).x > x + 0.8f) { next = i; break; }
+        }
+        if (anchors != null)
+            for (int i = 0; i < anchors.Length; i++)
+            {
+                if (anchors[i] == null) continue;
+                bool ok = TeleportEnabled && i == next;
+                if (anchors[i].enabled != ok) anchors[i].enabled = ok;
+                if (ringGlows != null && i < ringGlows.Length && ringGlows[i] != null)
+                    ringGlows[i].SetNow(m_RingLevel * (i == next ? 1f : 0.35f));
+            }
+    }
+
+    static bool s_AreasOff;
+    void DisableOtherTeleportTargets()
+    {
+        if (s_AreasOff) return;
+        s_AreasOff = true;
+        var mine = new HashSet<Object>();
+        if (anchors != null) foreach (var a in anchors) mine.Add(a);
+        int n = 0;
+        foreach (var t in FindObjectsByType<TeleportationArea>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            if (!mine.Contains(t) && t.enabled) { t.enabled = false; n++; }
+        foreach (var t in FindObjectsByType<TeleportationAnchor>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            if (!mine.Contains(t) && t.enabled) { t.enabled = false; n++; }
+        Debug.Log("[Salazar] ABYSS: " + n + " other teleport target(s) in the scene were switched off. Teleportation works only on the magic stones.");
+    }
+
     void Start()
     {
+        DisableOtherTeleportTargets();
+        if (anchors != null) foreach (var a in anchors) if (a != null) a.enabled = false;
+        if (ringGlows != null) foreach (var g in ringGlows) if (g != null) { g.startLevel = 0f; g.SetNow(0f); }
 #if UNITY_EDITOR
         string cmd = UnityEditor.EditorPrefs.GetString("Salazar_AbyssCmd", "");
         if (!string.IsNullOrEmpty(cmd) && Application.isPlaying)
@@ -61,6 +142,7 @@ public class SalazarAbyss : MonoBehaviour
     void Update()
     {
         TestKeys();
+        UpdateMagic();
         var cam = Camera.main;
         if (cam == null || corridor == null || m_Recovering) return;
         Vector3 p = Local(cam.transform.position);
@@ -83,7 +165,7 @@ public class SalazarAbyss : MonoBehaviour
             m_Hinted = true;
             m_StandSince = Time.time;
             m_NextHint2 = Time.time + hint2Seconds;
-            SnakeRoomUtil.Say(msgHint, 7f);
+            StartCoroutine(ExplainThenHint());
             AddTask();
         }
         if (inSeg && m_Hinted && !Crossed && Time.time >= m_NextHint2 && m_Last < (safeSpots != null ? safeSpots.Length - 1 : 0))
@@ -102,6 +184,13 @@ public class SalazarAbyss : MonoBehaviour
             CompleteTask();
             Debug.Log("[Salazar] The abyss was crossed.");
         }
+    }
+
+    IEnumerator ExplainThenHint()
+    {
+        SnakeRoomUtil.Say(msgExplain, 5f);                 // first the story ...
+        yield return new WaitForSeconds(5.6f);
+        SnakeRoomUtil.Say(msgHint, 7f);                    // ... then the controller instruction
     }
 
     void AddTask()
@@ -144,6 +233,10 @@ public class SalazarAbyss : MonoBehaviour
         m_Recovering = false;
         m_Hinted = false;
         m_TaskAdded = false;
+        m_Opened = false;
+        TeleportEnabled = false;
+        m_RingLevel = 0f;
+        if (gate != null) gate.CloseNow();
         m_Last = 0;
         Crossed = false;
         CompleteTask();
@@ -153,6 +246,8 @@ public class SalazarAbyss : MonoBehaviour
 
     public void DebugStart()
     {
+        foreach (var f in SnakeRoomFreezable.All)                 // the test pretends that the channel is already frozen (the real game needs Glacius)
+            if (f != null && !f.IsFrozen && f.water != null) { f.taskText = ""; f.blockedMessage = ""; f.hintMessage = ""; f.Freeze(f.water.bounds.center); }
         if (safeSpots == null || safeSpots.Length == 0) return;
         Vector3 east = corridor.TransformDirection(Vector3.right);
         SalazarPuzzle.PlaceFacing(safeSpots[0].position, safeSpots[0].position + east);

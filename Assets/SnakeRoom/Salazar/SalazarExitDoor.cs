@@ -17,6 +17,7 @@ public class SalazarExitDoor : MonoBehaviour
     public void Open()
     {
         if (m_Goal > 0.5f) return;
+        Debug.Log("[Salazar] DOOR: opening (called from the finished wheel / puzzle step).");
         m_Goal = 1f;
         SalazarFx.Play(transform.position, SalazarFx.Open(), 1f);
     }

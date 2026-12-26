@@ -14,6 +14,9 @@ public class SalazarCrystal : SalazarItem
     [Header("Parts")]
     public SalazarGlow glow;
     public Renderer body;
+    [Tooltip("V5: plain unlit materials (the same brightness from every side): dim when idle, bright when charged. Cheap on Quest 2.")]
+    public Material idleMat, chargedMat;
+    bool m_ShowCharged;
 
     [Header("Look")]
     public Color idleSelfLight = new Color(0.02f, 0.12f, 0.06f, 1f);
@@ -41,7 +44,7 @@ public class SalazarCrystal : SalazarItem
     protected override void Awake()
     {
         base.Awake();
-        if (body != null) m_BodyMat = body.material;
+        if (body != null && (idleMat == null || chargedMat == null)) m_BodyMat = body.material;
         m_Hum = SalazarFx.MakeLoop(transform, "Hum", SalazarFx.Hum(), 0.12f);
         ApplyLook(0f);
     }
@@ -75,7 +78,6 @@ public class SalazarCrystal : SalazarItem
         SalazarFx.Play(transform.position, SalazarFx.Charge(), 0.9f);
         Buzz(0.6f, 0.35f);
         if (glow != null) glow.Set(1f);
-        if (m_Hum != null) m_Hum.Play();
         Debug.Log("[Salazar] The cage crystal is charged.");
         BecameCharged?.Invoke();
     }
@@ -123,6 +125,16 @@ public class SalazarCrystal : SalazarItem
 
     void ApplyLook(float power)
     {
+        if (body != null && idleMat != null && chargedMat != null)
+        {
+            bool on = Charged;
+            if (on != m_ShowCharged || body.sharedMaterial == null || (body.sharedMaterial != idleMat && body.sharedMaterial != chargedMat))
+            {
+                m_ShowCharged = on;
+                body.sharedMaterial = on ? chargedMat : idleMat;
+            }
+            return;
+        }
         if (m_BodyMat != null && m_BodyMat.HasProperty(SelfLightId))
             m_BodyMat.SetColor(SelfLightId, Color.Lerp(idleSelfLight, chargedSelfLight, power));
     }

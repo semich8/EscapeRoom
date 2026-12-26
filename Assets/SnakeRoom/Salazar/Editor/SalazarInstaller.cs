@@ -25,7 +25,7 @@ public static partial class SalazarInstaller
     const string RootName = "SalazarLegacy";
     const string LayerName = "SalazarKey";
     const string LayerAsset = "Assets/XRI/Settings/Resources/InteractionLayerSettings.asset";
-    const string Tag = "[FINAL POLISH INSTALL V4]";
+    const string Tag = "[FINAL POLISH INSTALL V5.1]";
     const string CorMat = "Assets/SnakeRoom/Materials/Stage16/";   // the corridor's own materials
 
     static readonly Color Green = new Color(0.36f, 0.82f, 0.52f, 1f);     // soft Slytherin green (not neon)
@@ -317,6 +317,7 @@ public static partial class SalazarInstaller
 
         BuildWindow(rt, goldMat, darkBronzeMat);
         BuildAudio(rt);
+        FixCorridorJoin(corridor);
         BuildAbyss(corridor, floorMat, wallXMat, ceilMat, darkMat, brassMat, flameMat, glowMat);
         BuildCage(scene, glowMat);
         BuildShield(scene);
@@ -346,7 +347,7 @@ public static partial class SalazarInstaller
     }
 
     [MenuItem("Tools/Basilisk/Final Polish/Show installer version")]
-    public static void ShowVersion() { Debug.Log(Tag + " This is the V4 installer (cage around the real book, shield by hand, abyss, key slot, wheel, snakes, window, audio)."); }
+    public static void ShowVersion() { Debug.Log(Tag + " This is the V5.1 installer (cage around the real book, shield by hand, abyss, key slot, wheel, snakes, window, audio)."); }
 
     [MenuItem("Tools/Basilisk/Final Polish/Test/1) Jump to the treasure room (Play mode)")]
     public static void TestJump() { RunTest("jump"); }
@@ -381,7 +382,7 @@ public static partial class SalazarInstaller
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             active = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
         }
-        Debug.Log("[FINAL POLISH VERIFY V4] checking: treasure room, cage, shield, abyss, audio, window");
+        Debug.Log("[FINAL POLISH VERIFY V5.1] checking: treasure room, cage, shield, abyss, audio, window");
         int problems = 0;
         GameObject root = FindRootObject(active);
         if (root == null) { Debug.LogError("[Salazar] VERIFY: the root \"" + RootName + "\" is not in the scene. Run the installer."); return; }
@@ -461,6 +462,16 @@ public static partial class SalazarInstaller
         if (puzzle != null && puzzle.wheel != null && (puzzle.wheel.handleGlows == null || puzzle.wheel.handleGlows.Length != 4)) { Debug.LogError("[Salazar] VERIFY: the wheel's 4 grip glows are missing."); problems++; }
         if (FindDeep(root.transform, "SlotHousing") == null) { Debug.LogError("[Salazar] VERIFY: the key slot housing is missing."); problems++; }
         VerifyAbyss(ref problems);
+        // V5 checks: the teleport gate, the crystal's unlit materials, the corridor join
+        // (V5.1: the abyss and the cage are their OWN roots under MagicCorridor / the scene, not children of the treasure room root, so they are searched in the whole scene)
+        var gateC = Object.FindFirstObjectByType<SalazarGate>(FindObjectsInactive.Include);
+        if (gateC == null) { Debug.LogError("[Salazar] VERIFY: the gate at the entrance of the teleport corridor is missing. Run Install All again."); problems++; }
+        else if (gateC.leafL == null || gateC.leafR == null || gateC.GetComponentsInChildren<Collider>(true).Length < 2) { Debug.LogError("[Salazar] VERIFY: the gate has no leaves or no colliders."); problems++; }
+        var crystalObj = Object.FindFirstObjectByType<SalazarCrystal>(FindObjectsInactive.Include);
+        if (crystalObj == null || crystalObj.idleMat == null || crystalObj.chargedMat == null) { Debug.LogError("[Salazar] VERIFY: the green crystal has no idle/charged materials."); problems++; }
+        var abyssC = Object.FindFirstObjectByType<SalazarAbyss>(FindObjectsInactive.Include);
+        if (abyssC == null || abyssC.gate == null || abyssC.gate != gateC) { Debug.LogError("[Salazar] VERIFY: the abyss is not linked to its gate."); problems++; }
+        else if (abyssC.ringGlows == null || abyssC.ringGlows.Length != 4) { Debug.LogError("[Salazar] VERIFY: the abyss rings are not linked."); problems++; }
         VerifyAudio(ref problems);
         VerifyWindow(ref problems);
         VerifyCage(ref problems);
@@ -669,7 +680,8 @@ public static partial class SalazarInstaller
             rl.localPosition = new Vector3(35.46f, 2.2f, zr);
             rl.localRotation = Quaternion.Euler(0f, -90f, 0f);
             Prim(PrimitiveType.Cube, "ReliefPlate", rl, new Vector3(0f, 0f, 0.005f), new Vector3(0.7f, 1.7f, 0.02f), dark, false, null);
-            System.Func<float, Vector3> rp = u => new Vector3(0.19f * Mathf.Sin(u * 9.5f) * (0.35f + 0.65f * u), -0.74f + 1.46f * u, 0.05f);
+            float mirror = zr < 4f ? -1f : 1f;          // V5: the two reliefs are mirror images: both heads turn towards the middle of the door
+            System.Func<float, Vector3> rp = u => new Vector3(mirror * 0.19f * Mathf.Sin(u * 9.5f) * (0.35f + 0.65f * u), -0.74f + 1.46f * u, 0.05f);
             AddSnake(rl, "ReliefSnake" + (zr < 4f ? "A" : "B"), rp, 0.045f, snake, gold, 90);
         }
 

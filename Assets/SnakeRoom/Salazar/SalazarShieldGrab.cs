@@ -17,6 +17,18 @@ using UnityEngine.InputSystem;
 ///    and, while the grip is held, the shield aims (the snake's own light logic turns it towards where the controller points). No second Leviosa is needed.
 /// While a hand holds it the wand's trigger is off (SalazarHold). The grab is on only while the shield is lifted, or while it stands in the socket.
 /// </summary>
+/// <summary>Keeps this object's world scale at 1 whatever its parent's scale is (used by the shield's handle).</summary>
+public class SalazarCounterScale : MonoBehaviour
+{
+    void LateUpdate()
+    {
+        var p = transform.parent;
+        if (p == null) return;
+        Vector3 ls = p.lossyScale;
+        transform.localScale = new Vector3(1f / Mathf.Max(0.0001f, Mathf.Abs(ls.x)), 1f / Mathf.Max(0.0001f, Mathf.Abs(ls.y)), 1f / Mathf.Max(0.0001f, Mathf.Abs(ls.z)));
+    }
+}
+
 public class SalazarShieldGrab : MonoBehaviour
 {
     public ShieldTarget shield;
@@ -29,6 +41,9 @@ public class SalazarShieldGrab : MonoBehaviour
     public float hintAfterSeconds = 4.5f;
 
     int m_Holders;
+    SnakeRoomQuests m_Quests;
+    string m_OrigHintShield;
+    public string hintCarried = "אחזו במגן והניחו אותו על המעמד המואר.";
     bool m_Locked, m_SawPlaced, m_SimVr, m_TextsSet, m_AimHinted;
     bool m_PlacedMode;
     float m_PlacedAt = -1f;
@@ -45,20 +60,7 @@ public class SalazarShieldGrab : MonoBehaviour
         if (shield == null) shield = GetComponent<ShieldTarget>();
         if (grab != null)
         {
-            grab.selectEntered.AddListener(a =>
-            {
-                m_Holders++;
-                if (m_Holders == 1)
-                {
-                    SalazarHold.Begin();
-                    if (shield != null)
-                    {
-                        if (shield.IsPlaced) shield.ManualAim(true);          // the handle of the placed shield: aiming
-                        else shield.gripHeld = true;                          // the lifted shield: carried by the hand
-                    }
-                }
-                SalazarFx.Haptic(transform.position, 0.4f, 0.1f);
-            });
+            grab.selectEntered.AddListener(a => GripBegin());
             grab.selectExited.AddListener(a => HandOut());
             grab.enabled = false;
         }
@@ -95,6 +97,25 @@ public class SalazarShieldGrab : MonoBehaviour
         if (m_Holders > 0) { m_Holders = 0; SalazarHold.End(); }
     }
 
+    /// <summary>A hand took hold (the Grip in VR, or the PC test key H): the ONE logic path for both.</summary>
+    public void GripBegin()
+    {
+        m_Holders++;
+        if (m_Holders == 1)
+        {
+            SalazarHold.Begin();
+            if (shield != null)
+            {
+                if (shield.IsPlaced) shield.ManualAim(true);          // the handle of the placed shield: aiming (no Leviosa needed)
+                else shield.gripHeld = true;                          // the lifted shield: carried by the hand
+            }
+        }
+        SalazarFx.Haptic(transform.position, 0.4f, 0.1f);
+    }
+
+    /// <summary>The hand let go (Grip released in VR, or H again on the PC).</summary>
+    public void GripEnd() { HandOut(); }
+
     void HandOut()
     {
         if (m_Holders > 0)
@@ -117,6 +138,11 @@ public class SalazarShieldGrab : MonoBehaviour
         {
             if (kb.numpad4Key.wasPressedThisFrame) StartCoroutine(DebugStage());
             if (kb.numpad5Key.wasPressedThisFrame) DebugDock();
+            if (kb.hKey.wasPressedThisFrame && shield != null && shield.IsPlaced)
+            {
+                if (m_Holders == 0) { GripBegin(); Debug.Log("[Salazar] TEST: H = the hand took the shield's handle (same path as the Grip in VR). The shield aims now. Press H again to let go."); }
+                else { GripEnd(); Debug.Log("[Salazar] TEST: H = the hand let go of the handle."); }
+            }
             if (kb.numpad6Key.wasPressedThisFrame)
             {
                 m_SimVr = !m_SimVr;
@@ -126,7 +152,8 @@ public class SalazarShieldGrab : MonoBehaviour
 #endif
         if (shield == null || grab == null) return;
         shield.handPlacement = HandMode;
-        if (HandMode && !m_TextsSet) SetVrTexts();
+        if (!m_TextsSet) SetVrTexts();
+        SyncHints();
         if (shield.IsPlaced) m_SawPlaced = true;
         if (m_Locked && m_SawPlaced && !shield.IsPlaced) { m_Locked = false; m_SawPlaced = false; }      // the room was reset
         bool carryWant = shield.IsCarried && !shield.IsPlaced && !m_Locked;
@@ -162,10 +189,21 @@ public class SalazarShieldGrab : MonoBehaviour
     void SetVrTexts()
     {
         m_TextsSet = true;
-        var q = Object.FindFirstObjectByType<SnakeRoomQuests>();
-        if (q == null) return;
-        q.hintShield = hintShieldVr;
-        q.hintAim = hintAimVr;
+        m_Quests = Object.FindFirstObjectByType<SnakeRoomQuests>();
+        if (m_Quests != null) m_OrigHintShield = m_Quests.hintShield;
+    }
+
+    /// <summary>
+    /// The room's own task hints follow the shield's state, so two systems never say contradicting things: before the lift the original hint (Leviosa);
+    /// while the shield hangs in the air "grab it and put it on the glowing pedestal"; once it stands on the pedestal no shield hint at all.
+    /// </summary>
+    void SyncHints()
+    {
+        if (m_Quests == null) return;
+        if (shield.IsPlaced) m_Quests.hintShield = "";
+        else if (shield.IsCarried) m_Quests.hintShield = hintCarried;
+        else m_Quests.hintShield = m_OrigHintShield;
+        m_Quests.hintAim = hintAimVr;
     }
 
     void OnSocketTook()

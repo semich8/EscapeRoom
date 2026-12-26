@@ -75,13 +75,13 @@ public class SalazarPuzzle : MonoBehaviour
     public string msgDone = "מנגנון היציאה העתיק של סלזר נפתח. הדרך נפתחה!";
 
     [Header("Tasks (the HUD list)")]
-    public string taskIce = "שחררו את המפתח הכלוא בקרח";
+    public string taskIce = "שחררו את המפתח הקפוא.";
     public string taskKey = "קחו את המפתח מהתיבה";
     public string taskSocket = "הניחו את המפתח בשקע שעל המזבח";
     public string taskWheel = "סובבו את גלגל הנחשים";
 
     [Header("Hints (after 30 s without progress)")]
-    public string hintIce = "כוונו את השרביט אל הקרח והטילו Incendio.";
+    public string hintIce = "נסו לכוון את השרביט אל הקרח ולהשתמש בלחש Incendio.";
     public string hintKey = "אחזו במפתח בכפתור האחיזה שבצד הבקר.";
     public string hintSocket = "השקע הזוהר נמצא על המזבח שליד הדלת. קרבו אליו את המפתח.";
     public string hintWheel = "אחזו באחת הידיות של הגלגל בכפתור האחיזה וסובבו אותו. אפשר לעצור ולהמשיך.";
@@ -206,6 +206,7 @@ public class SalazarPuzzle : MonoBehaviour
         m_Step = s;
         m_StepAt = Time.time;
         m_Hint1 = m_Hint2 = false;
+        m_Messages.Clear();                       // V5: a hint that was waiting for the old step must never appear in the next one
         CompleteObjective();
         Debug.Log("[Salazar] step: " + s);
         switch (s)

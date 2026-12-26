@@ -30,6 +30,10 @@ public class SalazarWheel : SalazarItem
     float m_Want, m_HandPrev, m_Over, m_NextMsg, m_LastTick, m_DebugUntil;
     bool m_HadHand;
     float m_GearAngle = float.NaN;
+    float m_Baseline, m_HandTurn, m_LastLog;
+    bool m_WarnedDrift;
+    /// <summary>How far the wheel has been turned since it was released (degrees, measured from the angle at the moment of release).</summary>
+    public float TurnedSinceRelease { get { return Mathf.Abs(Mathf.DeltaAngle(m_Baseline, Angle)); } }
     float m_GlowLevel = -1f;
 
     public float Angle { get { return m_Joint != null ? m_Joint.angle : 0f; } }
@@ -99,8 +103,14 @@ public class SalazarWheel : SalazarItem
     {
         if (Unlocked) return;
         Unlocked = true;
-        FreezeAll(false);
-        SetLimits(maxAngle);
+        // V5: the wheel is released but stays frozen and still until a hand grabs it (or the PC test turns it): nothing can make it drift.
+        FreezeAll(true);
+        m_Baseline = Angle;
+        m_LastTick = m_Baseline;
+        m_HandTurn = 0f;
+        m_WarnedDrift = false;
+        SetLimits(m_Baseline - maxAngle, m_Baseline + maxAngle);
+        Debug.Log("[Salazar] WHEEL: released (key in the socket). Start angle " + m_Baseline.ToString("0.0") + " deg; the door needs a hand turn of " + doneAngle.ToString("0") + " deg from here.");
         SalazarFx.Play(transform.position, SalazarFx.Clunk(), 1f);
         Buzz(0.4f, 0.15f);
     }
@@ -109,13 +119,16 @@ public class SalazarWheel : SalazarItem
     {
         if (!Unlocked || Done) return;
         Unlocked = false;
-        SetLimits(0.5f);
+        float here = Angle;
+        SetLimits(here - 0.5f, here + 0.5f);
         FreezeAll(true);
+        Debug.Log("[Salazar] WHEEL: locked again at " + here.ToString("0.0") + " deg.");
     }
 
     protected override void OnGrabbed()
     {
         m_HadHand = false;
+        if (Unlocked && !Done) { FreezeAll(false); Debug.Log("[Salazar] WHEEL: a hand took hold at " + Angle.ToString("0.0") + " deg."); }
         if (Unlocked || Done) return;
         SalazarFx.Play(transform.position, SalazarFx.Denied(), 0.7f);
         Buzz(0.25f, 0.1f);
@@ -143,7 +156,9 @@ public class SalazarWheel : SalazarItem
                 {
                     float a = Vector3.SignedAngle(m_ZeroW, d, m_AxisW);
                     if (!m_HadHand) { m_HadHand = true; m_HandPrev = a; m_Want = Angle; }
-                    m_Want = Mathf.Clamp(m_Want + Mathf.DeltaAngle(m_HandPrev, a), -maxAngle, maxAngle);
+                    float step = Mathf.DeltaAngle(m_HandPrev, a);
+                    m_HandTurn += Mathf.Abs(step);
+                    m_Want = Mathf.Clamp(m_Want + step, m_Baseline - maxAngle, m_Baseline + maxAngle);
                     m_HandPrev = a;
                     have = true;
                 }
@@ -151,7 +166,9 @@ public class SalazarWheel : SalazarItem
         }
         else if (Time.time < m_DebugUntil)
         {
-            m_Want = Mathf.MoveTowards(m_Want, maxAngle, 60f * Time.fixedDeltaTime);
+            float before = m_Want;
+            m_Want = Mathf.MoveTowards(m_Want, m_Baseline + maxAngle, 60f * Time.fixedDeltaTime);
+            m_HandTurn += Mathf.Abs(m_Want - before);                // the PC test counts as a hand turn
             have = true;
         }
         if (!have) return;
@@ -194,10 +211,21 @@ public class SalazarWheel : SalazarItem
                 SalazarFx.Play(transform.position, SalazarFx.Clack(), 0.6f);
                 if (IsHeld) Buzz(0.2f, 0.04f);
             }
-            if (Mathf.Abs(a) >= doneAngle)
+            float rel = TurnedSinceRelease;
+            if (Time.time - m_LastLog > 1f && rel > 5f && (IsHeld || Time.time < m_DebugUntil)) { m_LastLog = Time.time; Debug.Log("[Salazar] WHEEL: turned " + rel.ToString("0") + " of " + doneAngle.ToString("0") + " deg (by hand " + m_HandTurn.ToString("0") + " deg)."); }
+            if (rel >= doneAngle)
             {
-                m_Over += Time.deltaTime;
-                if (m_Over >= 0.25f) Complete();
+                // the door may only open because of a deliberate turn: the hand (or the PC test) must have done most of the rotation
+                if (m_HandTurn >= doneAngle * 0.8f)
+                {
+                    m_Over += Time.deltaTime;
+                    if (m_Over >= 0.25f) Complete();
+                }
+                else
+                {
+                    m_Over = 0f;
+                    if (!m_WarnedDrift) { m_WarnedDrift = true; Debug.LogWarning("[Salazar] WHEEL: the angle moved " + rel.ToString("0") + " deg WITHOUT a hand turning it (hand turn " + m_HandTurn.ToString("0") + " deg). Ignored: the door stays closed."); }
+                }
             }
             else m_Over = 0f;
         }
@@ -206,7 +234,8 @@ public class SalazarWheel : SalazarItem
     void Complete()
     {
         Done = true;
-        float a = Mathf.Clamp(Angle, -maxAngle, maxAngle);
+        Debug.Log("[Salazar] WHEEL: completed. Reason: a deliberate turn of " + TurnedSinceRelease.ToString("0") + " deg (hand turn " + m_HandTurn.ToString("0") + " deg) after the key was inserted. The door opens now.");
+        float a = Mathf.Clamp(Angle, m_Baseline - maxAngle, m_Baseline + maxAngle);
         SetLimits(a - 1f, a + 1f);
         FreezeAll(true);                                   // finished: the wheel stays exactly where it is
         if (door != null) door.Open();                     // only now the door opens (an animation that ends and then stays still)
@@ -223,6 +252,7 @@ public class SalazarWheel : SalazarItem
         Done = false;
         Unlocked = false;
         m_Over = 0f;
+        m_HandTurn = 0f;
         m_LastTick = 0f;
         m_DebugUntil = 0f;
         m_HadHand = false;
@@ -242,7 +272,9 @@ public class SalazarWheel : SalazarItem
     {
         if (!Unlocked) { Debug.Log("[Salazar] test: the wheel is still locked (put the key in the socket first)."); return; }
         m_HadHand = false;
+        FreezeAll(false);
         m_Want = Angle;
         m_DebugUntil = Time.time + 6f;
+        Debug.Log("[Salazar] WHEEL: the PC test (P) turns the wheel gradually from " + Angle.ToString("0.0") + " deg.");
     }
 }

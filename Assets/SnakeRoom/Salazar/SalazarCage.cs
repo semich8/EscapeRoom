@@ -60,6 +60,8 @@ public class SalazarCage : MonoBehaviour
     Quaternion m_PadRot;
     readonly System.Collections.Generic.List<Transform> m_Torches = new System.Collections.Generic.List<Transform>();
     bool m_TorchesFound;
+    float m_RevealY;
+    const float RevealDepth = 2.4f;
     public bool GateOpen => !isActiveAndEnabled || Unlocked;
 
     void Awake()
@@ -124,7 +126,7 @@ public class SalazarCage : MonoBehaviour
         if (shown != m_WasShown)
         {
             m_WasShown = shown;
-            if (shown) { Relocate(); ResetPadlock(); }                 // before the parts are switched on, so nothing is moved while visible
+            if (shown) { Relocate(true); ResetPadlock(); }                 // before the parts are switched on, so nothing is moved while visible
             if (parts != null) parts.SetActive(shown);
             if (shown) OnBookShown(); else OnBookHidden();
         }
@@ -165,6 +167,7 @@ public class SalazarCage : MonoBehaviour
         m_HintIndex = 0;
         if (Unlocked) return;
         ApplyClosedPose();
+        StartCoroutine(RiseFromFloor());
         foreach (var l in locks) if (l != null) { l.Armed = true; l.SetAttention(0.5f); }
         if (crystal != null) crystal.SetHint(true);
         Gate();
@@ -201,6 +204,60 @@ public class SalazarCage : MonoBehaviour
         else foreach (var l in locks) if (l != null && !l.Neutralised) l.SetAttention(1f);
     }
 
+    /// <summary>The cage, the posts and the crystal rise slowly out of the floor (a stone sound, a little sparkle) instead of appearing suddenly.</summary>
+    IEnumerator RiseFromFloor()
+    {
+        if (parts == null) yield break;
+        var pt = parts.transform;
+        if (crystal != null) { crystal.SetKinematic(true); crystal.SetGrabbable(false); }
+        SalazarFx.Play(pt.position + Vector3.up * RevealDepth, SalazarFx.Clunk(), 0.9f);
+        const float seconds = 2.8f;
+        for (float t = 0f; t < seconds; t += Time.deltaTime)
+        {
+            float k = Mathf.SmoothStep(0f, 1f, t / seconds);
+            Vector3 p = pt.position;
+            pt.position = new Vector3(p.x, m_RevealY - RevealDepth * (1f - k), p.z);
+            if (Wand.Instance != null && Random.value < 0.06f) Wand.Instance.Sparkle(new Color(0.8f, 0.75f, 0.6f), 4);       // a little stone dust
+            yield return null;
+        }
+        Vector3 q = pt.position;
+        pt.position = new Vector3(q.x, m_RevealY, q.z);
+        if (crystal != null)
+        {
+            crystal.SetHome(crystal.transform.position, crystal.transform.rotation);
+            crystal.SetKinematic(false);
+            crystal.SetGrabbable(true);
+        }
+        SalazarFx.Play(pt.position, SalazarFx.Clack(), 0.7f);
+    }
+
+    /// <summary>After the cage opened: the three posts with their burnt crystals, the crystal stand and the green crystal sink into the floor, so the way to the book is free.</summary>
+    IEnumerator SinkAway()
+    {
+        yield return new WaitForSeconds(0.7f);
+        var list = new System.Collections.Generic.List<Transform>();
+        if (posts != null) foreach (var po in posts) if (po != null) list.Add(po);
+        if (stand != null) list.Add(stand);
+        if (crystal != null)
+        {
+            crystal.SetGrabbable(false);                  // a hand that still holds it lets go (the toolkit cancels the selection): no stuck grab
+            crystal.SetKinematic(true);
+            list.Add(crystal.transform);
+        }
+        var from = new Vector3[list.Count];
+        for (int i = 0; i < list.Count; i++) from[i] = list[i].localPosition;
+        SalazarFx.Play(parts.transform.position, SalazarFx.Clunk(), 0.8f);
+        const float seconds = 2.2f;
+        for (float t = 0f; t < seconds; t += Time.deltaTime)
+        {
+            float k = Mathf.SmoothStep(0f, 1f, t / seconds);
+            for (int i = 0; i < list.Count; i++) if (list[i] != null) list[i].localPosition = from[i] + Vector3.down * (2.2f * k);
+            yield return null;
+        }
+        foreach (var tr in list) if (tr != null) tr.gameObject.SetActive(false);        // colliders are gone with them
+        Debug.Log("[Salazar] Cage: the posts, crystals and the stand sank into the floor; the way to the book is free.");
+    }
+
     void OnLock()
     {
         int n = 0;
@@ -227,6 +284,7 @@ public class SalazarCage : MonoBehaviour
         if (Wand.Instance != null) Wand.Instance.Sparkle(new Color(1f, 0.85f, 0.4f), 40);
         if (crystal != null) crystal.SetHint(false);
         StartCoroutine(DropPadlock());
+        StartCoroutine(SinkAway());
         SnakeRoomUtil.Say(msgOpen, 6f);
         if (GameHUD.Instance != null && GameHUD.Instance.HasObjective(m_ObjId)) GameHUD.Instance.CompleteObjective(m_ObjId);
         Debug.Log("[Salazar] The cage is open; the book can be opened.");
@@ -325,7 +383,7 @@ public class SalazarCage : MonoBehaviour
     }
 
     /// <summary>Puts the cage, the stand and the three lock posts around the real book, and the stand away from torches and walls.</summary>
-    public void Relocate()
+    public void Relocate(bool sunk = false)
     {
         if (parts == null || m_Room == null) return;
         Transform bookT = m_Room.spellBook != null ? m_Room.spellBook.transform : m_Room.book;
@@ -355,7 +413,11 @@ public class SalazarCage : MonoBehaviour
         }
 
         var pt = parts.transform;
-        pt.position = new Vector3(bp.x, floorY, bp.z);
+        m_RevealY = floorY;
+        pt.position = new Vector3(bp.x, sunk ? floorY - RevealDepth : floorY, bp.z);          // V5: starts under the floor and rises (no sudden pop-in)
+        if (stand != null) stand.gameObject.SetActive(true);
+        if (posts != null) foreach (var po in posts) if (po != null) po.gameObject.SetActive(true);
+        if (crystal != null) crystal.gameObject.SetActive(true);
         pt.rotation = Quaternion.FromToRotation(Vector3.left, inward);          // the cage's front (local -x) looks into the room
 
         // the lock posts: an arc in front of the cage, with gaps between them to walk through

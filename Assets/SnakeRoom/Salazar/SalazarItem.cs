@@ -113,6 +113,15 @@ public abstract class SalazarItem : MonoBehaviour
         return p.y < areaMin.y || p.y > areaMax.y || p.x < areaMin.x || p.x > areaMax.x || p.z < areaMin.z || p.z > areaMax.z;
     }
 
+    /// <summary>Switch the physics body on or off (used while the cage rises from / sinks into the floor).</summary>
+    public void SetKinematic(bool k)
+    {
+        var b = Body != null ? Body : GetComponent<Rigidbody>();
+        if (b == null) return;
+        if (k && !b.isKinematic) { b.linearVelocity = Vector3.zero; b.angularVelocity = Vector3.zero; }
+        b.isKinematic = k;
+    }
+
     /// <summary>The starting place was moved (the cage is built around the book where the room put it): remember the new place and go there.</summary>
     public void SetHome(Vector3 pos, Quaternion rot)
     {
