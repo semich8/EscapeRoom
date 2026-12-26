@@ -51,4 +51,19 @@ public class SalazarMusicSettings : ScriptableObject
 
     [Header("Crossfade")]
     [Range(1f, 4f)] public float crossfadeSeconds = 2.5f;
+
+    [Header("Music pitch (V9.4: music only, never the sound effects)")]
+    [Tooltip("1 = the recording as it is. A little higher (1.05, 1.08) makes it a bit brighter and faster. Both music sources use it, also during a crossfade. Can be changed while playing.")]
+    [Range(0.9f, 1.2f)] public float musicPitch = 1f;
+
+    [Header("Sound effects (V9.4, optional: drag your own clip here to replace the built-in soft sound; empty = the built-in sound)")]
+    [Tooltip("The bowl catches fire after Incendio. Played once, from the bowl.")]
+    public AudioClip fireIgnitionClip;
+    [Range(0f, 1f)] public float fireIgnitionVolume = 1f;
+    [Tooltip("The shield settles on the pedestal. Played once, from the pedestal.")]
+    public AudioClip shieldPlacedClip;
+    [Range(0f, 1f)] public float shieldPlacedVolume = 1f;
+    [Tooltip("The book, its stand and the cage rise from the floor (the rise lasts 2.8 s; a longer clip is faded out at the end of the rise).")]
+    public AudioClip bookRiseClip;
+    [Range(0f, 1f)] public float bookRiseVolume = 1f;
 }

@@ -328,6 +328,7 @@ public class SalazarCage : MonoBehaviour
         if (crystal != null) { crystal.SetCarried(true); crystal.SetKinematic(true); crystal.SetGrabbable(false); }
         SalazarFx.Play(pt.position + Vector3.up * RevealDepth, SalazarFx.Clunk(), 0.9f);
         const float seconds = 2.8f;
+        var riseSound = SalazarFx.PlayStoneRise(pt.position);               // V9.4: old stone rising; the built-in sound is exactly as long as the rise
         HoldBookHeight(true);
         CollectRiders();
         LowerRiders(RevealDepth);                          // the book and its lectern start under the floor, inside the cage, and rise together with it
@@ -344,6 +345,7 @@ public class SalazarCage : MonoBehaviour
         Vector3 q = pt.position;
         pt.position = new Vector3(q.x, m_RevealY, q.z);
         FinishRiders();
+        if (riseSound != null && riseSound.clip != null && riseSound.clip.length > seconds + 0.6f) StartCoroutine(FadeOutSound(riseSound, 0.5f));      // a longer clip of your own ends softly with the rise
         Debug.Log("[Salazar] Cage: the book rose together with the cage and stands at its real place.");
         if (crystal != null)
         {
@@ -359,6 +361,17 @@ public class SalazarCage : MonoBehaviour
             Debug.Log("[Salazar] Cage: the crystal stands on its stand at " + crystal.transform.position.ToString("0.00") + " (stand at " + (stand != null ? stand.position.ToString("0.00") : "-") + ").");
         }
         SalazarFx.Play(pt.position, SalazarFx.Clack(), 0.7f);
+    }
+
+    IEnumerator FadeOutSound(AudioSource src, float seconds)
+    {
+        float v0 = src != null ? src.volume : 0f;
+        for (float t = 0f; t < seconds && src != null; t += Time.deltaTime)
+        {
+            src.volume = v0 * (1f - t / seconds);
+            yield return null;
+        }
+        if (src != null) src.Stop();
     }
 
     /// <summary>After the cage opened: the three posts with their burnt crystals, the crystal stand and the green crystal sink into the floor, so the way to the book is free.</summary>

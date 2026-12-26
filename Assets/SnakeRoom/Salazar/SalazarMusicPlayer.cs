@@ -201,6 +201,9 @@ public class SalazarMusicPlayer : MonoBehaviour
         m_Cur = -1;
     }
 
+    /// <summary>V9.4: the music pitch from the settings (0.9 - 1.2, default 1). Only these two music sources use it; sound effects are other sources.</summary>
+    float Pitch() { return m_Set != null ? Mathf.Clamp(m_Set.musicPitch, 0.9f, 1.2f) : 1f; }
+
     float Fade() { return m_Set != null ? Mathf.Clamp(m_Set.crossfadeSeconds, 1f, 4f) : 2.5f; }
 
     void Update()
@@ -222,6 +225,7 @@ public class SalazarMusicPlayer : MonoBehaviour
         {
             v.level = Mathf.MoveTowards(v.level, v.target, step);
             v.src.volume = v.level * v.gain * SalazarBus.MusicLevel;
+            v.src.pitch = Pitch();
             if (v.level <= 0.001f && v.target <= 0f && v.src.isPlaying) v.src.Stop();
         }
     }

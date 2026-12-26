@@ -427,6 +427,7 @@ public class ShieldTarget : SpellTarget
         transform.SetPositionAndRotation(placePoint.position, LandingRotation);
         m_Flying = false;
         IsPlaced = true;
+        SalazarFx.PlayShieldPlaced(placePoint.position);          // V9.4: the shield really settles on the pedestal (once)
         if (glow != null)
             glow.SetActive(true);          // (a replaced model may have no glow object)
         m_PlacedAt = Time.time;

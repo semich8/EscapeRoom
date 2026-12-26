@@ -20,6 +20,18 @@ public static class SalazarFx
     static void ResetStatics()
     {
         s_Charge = s_Hit = s_Open = s_Close = s_Key = s_Clunk = s_Done = s_Denied = s_Hum = s_Clack = null;
+        s_Ignite = s_Placed = s_Rise = null;
+        s_Set = null; s_SetTried = false;
+    }
+
+    static AudioClip s_Ignite, s_Placed, s_Rise;
+    static SalazarMusicSettings s_Set;
+    static bool s_SetTried;
+
+    static SalazarMusicSettings Settings()
+    {
+        if (!s_SetTried || s_Set == null) { s_SetTried = true; s_Set = Resources.Load<SalazarMusicSettings>("SalazarAudio/SalazarMusicSettings"); }
+        return s_Set;
     }
 
     static AudioClip Finish(string name, float[] d, float peak)
@@ -305,6 +317,118 @@ public static class SalazarFx
         var c = AudioClip.Create("Salazar_Music", data.Length, 1, SR, false);
         c.SetData(data, 0);
         return c;
+    }
+
+    // ---------------------------------------------------------------- V9.4: three soft, natural effects (your own clips in SalazarMusicSettings replace them)
+
+    /// <summary>The bowl catches fire (Incendio): ONE short soft whoosh with a few small pops. Played once, from the bowl, never a loop.</summary>
+    public static AudioSource PlayFireIgnition(Vector3 position)
+    {
+        var st = Settings();
+        if (st != null && st.fireIgnitionClip != null) return Play(position, st.fireIgnitionClip, st.fireIgnitionVolume);
+        return Play(position, FireIgnition(), st != null ? st.fireIgnitionVolume : 1f);
+    }
+
+    /// <summary>The shield settles in its place: a heavy, dull metal set-down with a short soft ring.</summary>
+    public static AudioSource PlayShieldPlaced(Vector3 position)
+    {
+        var st = Settings();
+        if (st != null && st.shieldPlacedClip != null) return Play(position, st.shieldPlacedClip, st.shieldPlacedVolume);
+        return Play(position, ShieldPlaced(), st != null ? st.shieldPlacedVolume : 1f);
+    }
+
+    /// <summary>The book, stand and cage rise: old stone grinding upwards. The built-in sound is exactly as long as the rise (2.8 s) plus a short settling tail.</summary>
+    public static AudioSource PlayStoneRise(Vector3 position)
+    {
+        var st = Settings();
+        if (st != null && st.bookRiseClip != null) return Play(position, st.bookRiseClip, st.bookRiseVolume);
+        return Play(position, StoneRise(), st != null ? st.bookRiseVolume : 1f);
+    }
+
+    static float Soft(System.Random rnd, ref float a, ref float b, float k)
+    {
+        float white = (float)(rnd.NextDouble() * 2.0 - 1.0);
+        a += (white - a) * k;
+        b += (a - b) * k;                      // two soft filters in a row: no hiss, a warm "air" sound
+        return b;
+    }
+
+    static AudioClip FireIgnition()
+    {
+        if (s_Ignite != null) return s_Ignite;
+        float len = 1.7f; int n = (int)(len * SR); var d = new float[n];
+        var rnd = new System.Random(21);
+        float a = 0f, b = 0f, pop = 0f;
+        for (int i = 0; i < n; i++)
+        {
+            float t = i / (float)SR;
+            float env = Mathf.Clamp01(t / 0.09f) * Mathf.Exp(-t * 2.4f);                       // quick soft swell, then the flame settles
+            float k = Mathf.Lerp(0.30f, 0.06f, Mathf.Clamp01(t / 0.9f));                        // the air gets darker as it dies away
+            float whoosh = Soft(rnd, ref a, ref b, k) * env * 9f;
+            float woomp = Mathf.Sin(Tau * Mathf.Lerp(80f, 46f, Mathf.Clamp01(t / 0.25f)) * t) * Mathf.Exp(-t * 7f) * 0.45f * Mathf.Clamp01(t / 0.02f);
+            if (t < 1.0f && rnd.NextDouble() < 0.0006 * (1f - t)) pop = 0.5f;                  // a few small embers popping
+            pop *= 0.985f;
+            float crackle = (float)(rnd.NextDouble() * 2.0 - 1.0) * pop * 0.12f;
+            d[i] = whoosh + woomp + crackle;
+        }
+        FadeEnd(d, 0.25f);
+        return s_Ignite = Finish("FireIgnition", d, 0.8f);
+    }
+
+    static AudioClip ShieldPlaced()
+    {
+        if (s_Placed != null) return s_Placed;
+        float len = 1.5f; int n = (int)(len * SR); var d = new float[n];
+        var rnd = new System.Random(33);
+        float a = 0f, b = 0f;
+        float[] f = { 310f, 537f, 811f, 1180f }, amp = { 0.20f, 0.13f, 0.08f, 0.045f }, dec = { 3.2f, 4.5f, 6f, 8f };
+        for (int i = 0; i < n; i++)
+        {
+            float t = i / (float)SR;
+            float thud = Mathf.Sin(Tau * 62f * t) * Mathf.Exp(-t * 13f) * 0.9f;
+            float impact = Soft(rnd, ref a, ref b, 0.22f) * Mathf.Exp(-t * 40f) * 7f;
+            float s = thud + impact;
+            float t2 = t - 0.17f;                                                               // it settles: a second, smaller set-down
+            if (t2 > 0f) s += Mathf.Sin(Tau * 70f * t2) * Mathf.Exp(-t2 * 16f) * 0.32f;
+            for (int p = 0; p < f.Length; p++) s += Mathf.Sin(Tau * f[p] * t) * Mathf.Exp(-t * dec[p]) * amp[p] * Mathf.Clamp01(t / 0.004f);
+            d[i] = s;
+        }
+        FadeEnd(d, 0.2f);
+        return s_Placed = Finish("ShieldPlaced", d, 0.85f);
+    }
+
+    static AudioClip StoneRise()
+    {
+        if (s_Rise != null) return s_Rise;
+        float rise = 2.8f, len = rise + 0.5f; int n = (int)(len * SR); var d = new float[n];
+        var rnd = new System.Random(45);
+        float a = 0f, b = 0f, c = 0f, e = 0f;
+        for (int i = 0; i < n; i++)
+        {
+            float t = i / (float)SR;
+            float env = Mathf.Clamp01(t / 0.35f) * Mathf.Clamp01((rise - t) / 0.55f + 0.0f);          // swells in, grinds, slows down at the top
+            if (t > rise) env = Mathf.Exp(-(t - rise) * 14f) * 0.25f;
+            float rumble = Soft(rnd, ref a, ref b, 0.025f) * 14f;                                   // deep stone rumble
+            float white = (float)(rnd.NextDouble() * 2.0 - 1.0);
+            c += (white - c) * 0.18f; e += (c - e) * 0.18f;
+            float grit = (c - e) * 3.2f;                                                             // a little grit
+            float grind = 0.55f + 0.45f * Mathf.Pow(0.5f + 0.5f * Mathf.Sin(Tau * (4.2f + 0.9f * Mathf.Sin(t * 1.7f)) * t), 2f);       // slow stone-on-stone pulsing
+            float hum = Mathf.Sin(Tau * 41f * t) * 0.28f;
+            float s = (rumble + grit * grind + hum) * env;
+            float k1 = t - 0.12f, k2 = t - 1.4f, k3 = t - rise;                                       // dull stone knocks: start, middle, and the final settling
+            if (k1 > 0f) s += Mathf.Sin(Tau * 58f * k1) * Mathf.Exp(-k1 * 12f) * 0.35f;
+            if (k2 > 0f) s += Mathf.Sin(Tau * 52f * k2) * Mathf.Exp(-k2 * 13f) * 0.25f;
+            if (k3 > 0f) s += Mathf.Sin(Tau * 48f * k3) * Mathf.Exp(-k3 * 11f) * 0.55f;
+            d[i] = s;
+        }
+        FadeEnd(d, 0.3f);
+        return s_Rise = Finish("StoneRise", d, 0.85f);
+    }
+
+    static void FadeEnd(float[] d, float seconds)
+    {
+        int m = Mathf.Min(d.Length, (int)(seconds * SR));
+        for (int i = 0; i < m; i++) d[d.Length - 1 - i] *= i / (float)m;
     }
 
     // ---------------------------------------------------------------- playing

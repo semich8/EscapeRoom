@@ -12,7 +12,20 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b771c1d111b2a0240ad27401026e8261, type: 3}
   m_Name: SalazarMusicSettings
   m_EditorClassIdentifier: Assembly-CSharp::SalazarMusicSettings
-  basiliskMusic: {fileID: 0}
-  basiliskVolume: 1
-  treasureMusic: {fileID: 0}
-  treasureVolume: 1
+  lobbyMusic: {fileID: 0}
+  lobbyVolume: 0.25
+  basiliskEncounterMusic: {fileID: 0}
+  basiliskEncounterVolume: 0.3
+  postBasiliskMusic: {fileID: 8300000, guid: 7a20c063b0c90f64f8926fbfda219df0, type: 3}
+  postBasiliskVolume: 0.25
+  corridorAndAbyssMusic: {fileID: 8300000, guid: 30d91689da2843b42a940e52d8f085bf, type: 3}
+  corridorAndAbyssVolume: 0.2
+  treasureMusic: {fileID: 8300000, guid: 67162a7aa660b344b8d922bec70c4137, type: 3}
+  treasureVolume: 0.25
+  successMusic: {fileID: 8300000, guid: ed9a1eee427f8e2448300050d95bdb24, type: 3}
+  successVolume: 0.4
+  successLoop: 0
+  failureMusic: {fileID: 8300000, guid: 452297767e645654f8f0550c3d5513ad, type: 3}
+  failureVolume: 0.25
+  failureLoop: 0
+  crossfadeSeconds: 2.5

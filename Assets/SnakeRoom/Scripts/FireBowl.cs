@@ -34,6 +34,7 @@ public class FireBowl : SpellTarget
     {
         if (spellId == "incendio")
         {
+            if (m_TimeLeft <= 0f) SalazarFx.PlayFireIgnition(AimPoint);        // V9.4: one short ignition sound, only when the bowl was out (casting again while it burns is silent)
             m_TimeLeft = burnSeconds;   // casting again renews the time
             WasLit = true;
         }

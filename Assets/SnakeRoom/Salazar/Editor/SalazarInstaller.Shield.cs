@@ -181,33 +181,44 @@ public static partial class SalazarInstaller
 
 public static partial class SalazarInstaller
 {
-    const string BlockingPillar = "Pillar_4", BlockingPillarDecor = "PillarDecor_4";
-    static readonly Vector2 PillarNewXZ = new Vector2(4f, 5.5f);          // room coordinates; the pillar used to stand at (4, 3)
+    /// <summary>Pillars (and their coiled-snake decor) moved out of the view from the shield's stand to the cage: name of the pillar, name of its decor, old x/z, new x/z (room coordinates).
+    /// V9.2: the pillar in front of the gate wall. V9.4: the pillar near the shield's side, 2.6 m towards the front wall (found from the sight line shield stand -> cage).</summary>
+    static readonly object[][] MovedPillars =
+    {
+        new object[] { "Pillar_4", "PillarDecor_4", 4f, 3f, 4f, 5.5f },
+        new object[] { "Pillar_1", "PillarDecor_1", -4f, -2f, -4f, -4.6f },
+    };
 
-    /// <summary>V9.2: the pillar (with its coiled snake) that hid the book and the cage from the shield's stand is moved 2.5 m sideways, beside the gate wall. The book, the cage and the crystals are not touched. Safe to run again.</summary>
+    /// <summary>Moves the pillars that hid the book and the cage. The book, the cage, the stand and the crystals are not touched. Safe to run again.</summary>
     static void MoveBlockingPillar(Scene scene)
     {
-        int moved = 0;
-        foreach (var root in scene.GetRootGameObjects())
-            foreach (var t in root.GetComponentsInChildren<Transform>(true))
-            {
-                if (t.name != BlockingPillar && t.name != BlockingPillarDecor) continue;
-                Vector3 lp = t.localPosition;
-                if (Mathf.Abs(lp.x - PillarNewXZ.x) < 0.01f && Mathf.Abs(lp.z - PillarNewXZ.y) < 0.01f) { moved++; continue; }
-                if (Mathf.Abs(lp.x - 4f) > 0.05f || Mathf.Abs(lp.z - 3f) > 0.05f) { Debug.LogWarning(Tag + " PILLAR: \"" + t.name + "\" is at " + lp.ToString("0.00") + ", not where expected (4, y, 3); left alone."); continue; }
-                Undo.RecordObject(t, "Move pillar");
-                t.localPosition = new Vector3(PillarNewXZ.x, lp.y, PillarNewXZ.y);
-                EditorUtility.SetDirty(t);
-                moved++;
-                Debug.Log(Tag + " PILLAR: \"" + t.name + "\" moved from (4, " + lp.y.ToString("0.0") + ", 3) to (" + PillarNewXZ.x + ", " + lp.y.ToString("0.0") + ", " + PillarNewXZ.y + ") so it no longer hides the book and the cage.");
-            }
-        if (moved == 0) Debug.LogWarning(Tag + " PILLAR: " + BlockingPillar + " was not found; nothing moved.");
+        foreach (var row in MovedPillars)
+        {
+            string n1 = (string)row[0], n2 = (string)row[1];
+            float ox = (float)row[2], oz = (float)row[3], nx = (float)row[4], nz = (float)row[5];
+            int moved = 0;
+            foreach (var root in scene.GetRootGameObjects())
+                foreach (var t in root.GetComponentsInChildren<Transform>(true))
+                {
+                    if (t.name != n1 && t.name != n2) continue;
+                    Vector3 lp = t.localPosition;
+                    if (Mathf.Abs(lp.x - nx) < 0.01f && Mathf.Abs(lp.z - nz) < 0.01f) { moved++; continue; }
+                    if (Mathf.Abs(lp.x - ox) > 0.05f || Mathf.Abs(lp.z - oz) > 0.05f) { Debug.LogWarning(Tag + " PILLAR: \"" + t.name + "\" is at " + lp.ToString("0.00") + ", not where expected (" + ox + ", y, " + oz + "); left alone."); continue; }
+                    Undo.RecordObject(t, "Move pillar");
+                    t.localPosition = new Vector3(nx, lp.y, nz);
+                    EditorUtility.SetDirty(t);
+                    moved++;
+                    Debug.Log(Tag + " PILLAR: \"" + t.name + "\" moved from (" + ox + ", " + lp.y.ToString("0.0") + ", " + oz + ") to (" + nx + ", " + lp.y.ToString("0.0") + ", " + nz + ") so it no longer hides the book and the cage.");
+                }
+            if (moved == 0) Debug.LogWarning(Tag + " PILLAR: " + n1 + " was not found; nothing moved.");
+        }
     }
 
     static void VerifyPillar(ref int problems)
     {
-        foreach (var t in Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-            if ((t.name == BlockingPillar || t.name == BlockingPillarDecor) && (Mathf.Abs(t.localPosition.x - 4f) < 0.05f && Mathf.Abs(t.localPosition.z - 3f) < 0.05f))
-            { Debug.LogError("[Salazar] VERIFY PILLAR: \"" + t.name + "\" is still in front of the book (4, 3). Run Install All."); problems++; }
+        foreach (var row in MovedPillars)
+            foreach (var t in Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                if ((t.name == (string)row[0] || t.name == (string)row[1]) && Mathf.Abs(t.localPosition.x - (float)row[2]) < 0.05f && Mathf.Abs(t.localPosition.z - (float)row[3]) < 0.05f)
+                { Debug.LogError("[Salazar] VERIFY PILLAR: \"" + t.name + "\" is still at its old place (" + row[2] + ", " + row[3] + "), in the way of the book and the cage. Run Install All."); problems++; }
     }
 }
