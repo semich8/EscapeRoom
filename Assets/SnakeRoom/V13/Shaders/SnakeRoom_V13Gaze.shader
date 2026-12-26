@@ -38,7 +38,7 @@ Shader "SnakeRoom/V13Gaze"
                 half4 n = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, float2(u * 2.6 - t * 0.55, i.uv.y * 0.35 + t * 0.03));
                 half4 m = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, float2(u * 7.0 - t * 1.1, i.uv.y * 0.8 - t * 0.06));
                 float yy = y + (n.r - 0.5) * 0.20 * saturate(u * 6.0);                          // the core wavers a little, like something alive
-                float cw = lerp(0.26, 0.055, saturate(u * 3.0));                               // the line widens with distance; the core does not
+                float cw = lerp(0.17, 0.055, saturate(u * 3.0));                               // the line widens with distance; the core does not
                 float core = exp(-yy * yy / (cw * cw));
                 float glow = exp(-abs(yy) / (cw * 2.6));
                 float veil = saturate(1.0 - y * y); veil *= veil;
@@ -46,7 +46,7 @@ Shader "SnakeRoom/V13Gaze"
                 float motes = smoothstep(0.93, 1.0, m.a) * step(0.66, n.b) * veil;
                 half pulse = 0.88 + 0.12 * sin(t * 5.0 - u * 22.0);
                 float ends = smoothstep(0.0, 0.015, u) * (1.0 - smoothstep(0.80, 1.0, u) * 0.65);
-                half3 col = _CoreColor.rgb * (core * 1.15 * pulse) + _Color.rgb * (glow * 0.42 + veil * 0.085 + veins * 0.22 + motes * 0.6);
+                half3 col = _CoreColor.rgb * (core * 1.15 * pulse) + _Color.rgb * (glow * veil * 0.38 + veil * 0.025 + veins * 0.22 + motes * 0.6);
                 return half4(col * i.c.rgb * (i.c.a * _Gain * ends), 0);
             }
             ENDHLSL

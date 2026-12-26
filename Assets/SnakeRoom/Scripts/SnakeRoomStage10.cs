@@ -524,6 +524,13 @@ public class SnakeRoomStage10 : MonoBehaviour
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             r.receiveShadows = false;
         }
+        // V14: paint that soaked into the wall: the stone, its joints and its light stay visible through the letters
+        var ink = SnakeRoomV13Art.I != null ? SnakeRoomV13Art.I.T("Inscription") : null;
+        if (ink != null && r != null && t.fontSharedMaterial != null)
+        {
+            var im = new Material(ink); im.SetTexture("_MainTex", t.fontSharedMaterial.GetTexture("_MainTex"));
+            t.fontSharedMaterial = im; t.ForceMeshUpdate();
+        }
         return true;
     }
 

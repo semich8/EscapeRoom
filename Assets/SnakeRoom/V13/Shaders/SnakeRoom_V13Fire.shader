@@ -50,19 +50,24 @@ Shader "SnakeRoom/V13Fire"
             half4 frag(V i) : SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
+                // V14: the flame is bent by a slow swirl, then torn by a fast one; separate licks leave the tip; three colours by heat
                 float t = _Time.y * _Speed; float2 uv = i.uv; float y = uv.y;
-                half4 n1 = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, float2(uv.x * 0.45, y * 0.55 - t * 0.62) + i.seed);
-                half4 n2 = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, float2(uv.x * 0.9 + 0.3, y * 0.8 - t * 1.05) + i.seed.yx);
-                half n = n1.r * 0.6 + n2.g * 0.4;
-                float x = (uv.x - 0.5) * 2.0 + (n1.g - 0.5) * 1.1 * y + sin(t * 2.3 + i.seed.x * 20.0 + y * 3.0) * 0.12 * y;
-                float width = 0.62 * pow(saturate(y * 5.0 + 0.12), 0.5) * pow(saturate(1.0 - y), 0.65);
-                float body = 1.0 - abs(x) / max(width, 0.02);                                  // 1 in the middle, 0 at the edge
-                float f = body + (n - 0.5) * 2.2 * _Ragged * (0.25 + y) - y * 0.32;
-                half a = smoothstep(0.0, 0.75, f) * smoothstep(0.0, 0.22, y);
-                half hot = smoothstep(0.45, 1.25, f + (0.30 - y) * 0.5) * smoothstep(0.02, 0.30, y);
-                half3 col = lerp(_BaseColor.rgb * _Deep.rgb, _BaseColor.rgb, smoothstep(0.1, 0.7, f));
-                col = lerp(col, _BaseColor.rgb * 0.55 + dot(_BaseColor.rgb, half3(0.3, 0.6, 0.1)) * 0.75, hot * _Core);
-                return half4(col * (a * _Gain), 0);
+                half4 w = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, float2(uv.x * 0.30, y * 0.34 - t * 0.33) + i.seed);
+                float2 bend = (w.rg - 0.5) * float2(0.95, 0.35) * smoothstep(0.02, 0.8, y);
+                half4 n1 = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, (uv + bend * 0.45) * float2(0.95, 0.60) + float2(0.0, -t * 0.85) + i.seed.yx);
+                half4 n2 = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, (uv + bend * 0.7) * float2(2.1, 1.05) + float2(0.3, -t * 1.55) + i.seed);
+                half n = n1.r * 0.62 + n2.g * 0.38;
+                float x = (uv.x - 0.5) * 2.0 + bend.x * 1.15 + sin(t * 2.1 + i.seed.x * 20.0 + y * 4.0) * 0.10 * y;
+                float width = 0.60 * pow(saturate(y * 6.0 + 0.15), 0.5) * pow(saturate(1.0 - y), 0.72);
+                float body = 1.0 - abs(x) / max(width, 0.02);
+                float f = body * 1.05 + (n - 0.52) * 3.4 * _Ragged * (0.22 + 1.15 * y) - y * 0.30;
+                half rim = smoothstep(0.0, 0.10, uv.x) * smoothstep(1.0, 0.90, uv.x) * smoothstep(1.0, 0.86, y);
+                half a = smoothstep(0.02, 0.50, f) * smoothstep(0.0, 0.16, y) * rim;
+                half heat = saturate(f * 0.62 + (0.42 - y) * 0.55 + (n2.r - 0.5) * 0.5);
+                half3 deep = _BaseColor.rgb * _Deep.rgb, hotc = lerp(_BaseColor.rgb, half3(0.95, 1.0, 0.70), 0.50);
+                half3 col = lerp(deep * 0.35, _BaseColor.rgb, smoothstep(0.18, 0.80, heat)); col = lerp(col, hotc, smoothstep(0.72, 1.25, heat) * _Core);
+                half vein = 0.34 + 0.80 * smoothstep(0.34, 0.68, n1.g * 0.6 + n2.r * 0.4);      // darker folds between the licks
+                return half4(col * (a * vein * _Gain), 0);
             }
             ENDHLSL
         }

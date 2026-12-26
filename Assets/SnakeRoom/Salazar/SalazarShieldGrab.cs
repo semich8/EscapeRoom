@@ -261,8 +261,8 @@ public class SalazarShieldGrab : MonoBehaviour
         if (art != null && art.M("Grip") != null)
         {
             // V13: a real handle: leather-wrapped bronze grip between two serpent heads, on two arms that reach back to the stand (stretched to fit in PlaceBar)
-            art.Put(m_BarVisual.transform, "Grip", art.T("Metal_Chamber"));
-            var arms = art.Put(m_BarVisual.transform, "GripArms", art.T("Metal_Chamber"));
+            art.Put(m_BarVisual.transform, "Grip", art.T("Bronze_Chamber"));
+            var arms = art.Put(m_BarVisual.transform, "GripArms", art.T("Bronze_Chamber"));
             m_Arms = arms != null ? arms.transform : null;
             var bc13 = gripBar.GetComponent<BoxCollider>();
             if (bc13 != null) bc13.size = new Vector3(0.62f, 0.20f, 0.20f);

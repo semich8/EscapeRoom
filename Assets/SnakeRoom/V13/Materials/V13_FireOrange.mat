@@ -30,10 +30,10 @@ Material:
     m_Ints: []
     m_Floats:
     - _Billboard: 1
-    - _Core: 0.8
+    - _Core: 0.85
     - _Gain: 0.95
     - _Ragged: 0.6
-    - _Speed: 1.1
+    - _Speed: 0.95
     m_Colors:
     - _BaseColor: {r: 1, g: 0.42, b: 0.09, a: 1}
     - _Deep: {r: 0.55, g: 0.22, b: 0.15, a: 1}

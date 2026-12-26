@@ -121,6 +121,7 @@ Shader "SnakeRoom/V13Artifact"
                 float3 T = p2 * du1.x + p1 * du2.x, B = p2 * du1.y + p1 * du2.y;
                 float inv = rsqrt(max(max(dot(T, T), dot(B, B)), 1e-12));
                 float3 N = normalize(Ng + (T * tn.x + B * tn.y) * (inv * _Bump));
+                if (gem > 0.5) N = normalize(cross(dp2, dp1)) * sign(dot(cross(dp2, dp1), Ng) + 1e-5);      // cut stone: perfectly flat, hard facets
                 half enamel = 0;
                 if (_Engrave > 0.001)
                 {
@@ -184,13 +185,15 @@ Shader "SnakeRoom/V13Artifact"
                 // gemstone: light that seems to come from inside (a refracted look into the cube, stronger where the facet turns away)
                 float3 RR = refract(-V, N, 0.62);
                 half3 inside = SAMPLE_TEXTURECUBE_LOD(_EnvCube, sampler_EnvCube, RR * float3(1, -1, 1), 1.0).rgb;
+                float3 gp = i.positionWS + RR * 0.035; half4 v1 = gem > 0.5 ? SAMPLE_TEXTURE2D_LOD(_NormalMap, sampler_BaseMap, gp.xy * 5.0 + gp.z * 3.0, 3.5) : half4(0.5, 0.5, 0.5, 1); half veil = smoothstep(0.35, 0.80, v1.b);
                 half facet = saturate(dot(RR, normalize(float3(0.4, -0.7, 0.3))));
                 half fa = saturate(dot(N, normalize(float3(0.55, 0.45, 0.70)))), fb = saturate(dot(N, normalize(float3(-0.75, 0.15, -0.35)))), fc = saturate(dot(N, V));
-                half cut = 0.07 + 0.75 * fa * fa * fa + 0.40 * fb * fb + 0.55 * facet * facet * facet;       // every facet its own depth
+                half cut = 0.025 + 1.10 * fa * fa * fa * fa + 0.30 * fb * fb * fb + 0.75 * facet * facet * facet * facet;       // every facet its own depth
                 half heart = fc * fc * fc * 0.45;                                                               // the glow in the middle of the stone
-                half3 gemC = gemAlb * ((cut + heart) * _GemGlow + inside * (0.35 + 0.8 * _GemGlow)) + SAMPLE_TEXTURECUBE_LOD(_EnvCube, sampler_EnvCube, R, 0.5).rgb * (0.10 + 0.9 * fres) * 0.55;
+                half3 hot = lerp(gemAlb * (gemAlb + 0.10), saturate(gemAlb * 1.45 + 0.035), smoothstep(0.05, 0.9, cut + heart)); gemAlb = hot;      // dark at the edges, pale fire in the middle
+                half3 gemC = gemAlb * (0.45 + 1.05 * veil) * ((cut + heart) * _GemGlow + inside * (0.35 + 0.8 * _GemGlow)) + SAMPLE_TEXTURECUBE_LOD(_EnvCube, sampler_EnvCube, R, 0.5).rgb * (0.05 + 0.9 * fres) * 0.55 + half3(1, 1, 1) * (pow(fa, 40.0) * 0.8 + pow(saturate(dot(normalize(float3(0.55, 0.45, 0.70) + V), N)), 90.0) * 1.2) * open;
                 c = lerp(c, gemC * lerp(open, 1.0, 0.35), gem);
-                half selfK = lerp(1.0, 0.15 + 1.5 * cut, gem);
+                half selfK = lerp(1.0, 0.04 + 1.3 * cut + 0.5 * heart * veil, gem);
 
                 half pit = _Pit * saturate((-h - 0.2) / 3.1);
                 c = lerp(c, half3(0.001, 0.007, 0.008), pit * 0.82);

@@ -13,7 +13,7 @@ public class SalazarLock : MonoBehaviour
     public Transform aimPoint;
     public Color activeColor = new Color(0.85f, 0.25f, 0.55f, 1f);
     public Color calmColor = new Color(0.10f, 0.10f, 0.14f, 1f);
-    public string notChargedMessage = "הגביש אינו טעון. אחזו בו ולחצו על ההדק.";
+    public string notChargedMessage = "טענו את כדור הקסם: לחצו על ההדק בזמן האחיזה.";
     public float minSpeed = 0.8f;
 
     public bool Neutralised { get; private set; }
@@ -21,6 +21,8 @@ public class SalazarLock : MonoBehaviour
     public event System.Action WasNeutralised;
 
     Material m_Mat;
+    SalazarShards m_Shards;
+    GameObject m_Stump;
     float m_Flash;
     float m_Phase;     // each lock pulses a little out of step with the others
     static readonly int SelfLightId = Shader.PropertyToID("_SelfLight");
@@ -32,7 +34,19 @@ public class SalazarLock : MonoBehaviour
     {
         m_Phase = Random.value * 6.28f;
         if (body != null) m_Mat = body.material;
+        m_Shards = SalazarShards.Make(transform, body != null ? body.sharedMaterial : null);
+        var art = SnakeRoomV13Art.I;
+        if (art != null && body != null && art.M("LockStump") != null) { m_Stump = art.Put(transform, "LockStump", body.sharedMaterial); m_Stump.transform.localPosition = body.transform.localPosition; m_Stump.SetActive(false); }
         ApplyLook(1f);
+    }
+
+    /// <summary>V14: the crystal bursts and stays broken: only a dull stump is left on the post.</summary>
+    void Shatter(Vector3 push)
+    {
+        if (body != null) body.enabled = false;
+        if (m_Stump != null) m_Stump.SetActive(true);
+        if (m_Shards != null) m_Shards.Break(push, transform.position.y - 1.32f);
+        SalazarFx.Play(AimPosition, SalazarFx.Shatter(), 1f);
     }
 
     public void OnCrystalHit(SalazarCrystal crystal, float speed)
@@ -47,9 +61,11 @@ public class SalazarLock : MonoBehaviour
         }
         Neutralised = true;
         m_Flash = 1f;
-        SalazarFx.Play(AimPosition, SalazarFx.Hit(), 1f);
-        SalazarFx.Play(AimPosition, SalazarFx.Charge(), 0.7f);
-        if (Wand.Instance != null) Wand.Instance.Sparkle(new Color(0.6f, 1f, 0.8f), 40);
+        Vector3 push = AimPosition - crystal.transform.position; push.y = 0f;
+        Shatter(push.normalized);
+        SalazarFx.Play(AimPosition, SalazarFx.Hit(), 0.6f);
+        SalazarFx.Play(AimPosition, SalazarFx.Charge(), 0.4f);
+        if (Wand.Instance != null) Wand.Instance.Sparkle(new Color(0.8f, 0.45f, 1f), 40);
         crystal.AttemptDone(1.2f);
         Debug.Log("[Salazar] Lock crystal " + name + " neutralised (speed " + speed.ToString("0.0") + ").");
         WasNeutralised?.Invoke();
@@ -65,6 +81,9 @@ public class SalazarLock : MonoBehaviour
         Neutralised = false;
         Armed = false;
         m_Flash = 0f;
+        if (body != null) body.enabled = true;
+        if (m_Stump != null) m_Stump.SetActive(false);
+        if (m_Shards != null) m_Shards.Hide();
         if (glow != null) glow.SetNow(0f);
         ApplyLook(1f);
     }

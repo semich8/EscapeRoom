@@ -1,0 +1,57 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEditor;
+using UnityEngine;
+
+/// <summary>V14 "Cinematic realism": the Orb of Salazar, crystals that break, tunnels in the walls, parchment, the enchanted painting, key ice, embers. Runs as the last step of the V13 builder.</summary>
+public static partial class SnakeRoomV13
+{
+    const string D14 = "Assets/SnakeRoom/V14/";
+    static Material Mote(string n, Color c, Vector4 area, Vector4 move, Vector4 size, float life) { var m = New(n, "SnakeRoom/V14Motes"); m.SetColor("_Color", c); m.SetVector("_Area", area); m.SetVector("_Move", move); m.SetVector("_Size", size); m.SetFloat("_Life", life); return m; }
+
+    static void V14()
+    {
+        var noise = T(D + "Textures/V13_noise.png");
+        // ---- motes
+        var mm = new M13(); var R = new System.Random(3); Func<float> f = () => (float)R.NextDouble(); for (int i = 0; i < 28; i++) { Vector3 d = V(f() * 2 - 1, f() * 2 - 1, f() * 2 - 1).normalized; float a = f(), b = f(); int s0 = mm.v.Count; for (int k = 0; k < 4; k++) { mm.v.Add(Vector3.zero); mm.n.Add(d); mm.uv.Add(new Vector2(k == 1 || k == 2 ? 1 : 0, k > 1 ? 1 : 0)); mm.uv2.Add(new Vector2(a, b)); mm.c.Add(Color.white); } mm.t[0].AddRange(new[] { s0, s0 + 1, s0 + 2, s0, s0 + 2, s0 + 3 }); }
+        var mo = Keep(mm.Save("Motes", true, false)); mo.SetUVs(1, mm.uv2); mo.bounds = new Bounds(V(0, .4f, 0), V(2.4f, 3f, 2.4f)); EditorUtility.SetDirty(mo);
+        var eg = Mote("EmberGreen", C(.25f, 1.3f, .50f), new Vector4(.10f, .55f, .48f), new Vector4(.62f, .10f, 0, .07f), new Vector4(.016f, .005f, 1.7f, 1.4f), 1.7f); var eo = Mote("EmberOrange", C(1.5f, .55f, .12f), new Vector4(.34f, .05f, .34f), new Vector4(.95f, .12f, 0, .10f), new Vector4(.016f, .005f, 1.8f, 1.4f), 1.6f);
+        Mote("Steam", C(.16f, .185f, .20f), new Vector4(.20f, .04f, .12f), new Vector4(.26f, .05f, 0, .05f), new Vector4(.06f, .24f, 1.2f, 1.1f), 2.2f); Mote("Drops", C(.42f, .62f, .72f), new Vector4(.24f, .05f, .15f), new Vector4(0, .04f, -1.9f, 0), new Vector4(.012f, .008f, 2.4f, 1.2f), .5f); Mote("DustPurple", C(.85f, .30f, 1.3f), new Vector4(.06f, .20f, .06f), new Vector4(.10f, .85f, -.55f, .05f), new Vector4(.034f, .006f, 1, 1.5f), 1.5f).SetFloat("_T0", .0001f);
+        var gf = room.GetComponentInChildren<GreenFlames>(true); if (gf != null) { var fx = gf.visuals.GetComponentsInChildren<SnakeRoomFlameFx>(true); Vector3 c0 = Vector3.zero; foreach (var q in fx) c0 += q.transform.position / Mathf.Max(1, fx.Length); var g = Put(gf.visuals.transform, "Motes", mo, eg); g.transform.position = c0; }
+        // ---- fire: deeper, richer tints
+        var fg = M("FireGreen"); fg.SetColor("_BaseColor", C(.055f, .80f, .24f)); fg.SetColor("_Deep", C(.10f, .34f, .62f)); fg.SetFloat("_Core", 1f); fg.SetFloat("_Gain", 1.05f); fg.SetFloat("_Speed", .85f); fg.SetFloat("_Ragged", .62f); var fo = M("FireOrange"); fo.SetFloat("_Core", .85f); fo.SetFloat("_Speed", .95f);
+
+        // ---- the Orb of Salazar: a dark bronze ball held by two serpents, emeralds in gold settings
+        const float r = .076f; var o = new M13(); o.col = C(.17f, .080f, .030f); o.Ball(Vector3.zero, Vector3.one * r, 28, 18);
+        for (int k = 0; k < 2; k++) { float ph = k * 180; o.col = k == 0 ? Go : Br * 1.5f; o.Snake(Path(84, u => { float la = Mathf.Lerp(-66, 60, u) * Mathf.Deg2Rad, lo = (ph + u * 560 + 14 * Mathf.Sin(u * 21)) * Mathf.Deg2Rad; float q = r + .0035f + (u > .9f ? (u - .9f) * .04f : 0); return V(Mathf.Cos(la) * Mathf.Cos(lo), Mathf.Sin(la), Mathf.Cos(la) * Mathf.Sin(lo)) * q; }), .0088f, 7, Vector3.up, M13.Emerald); }
+        foreach (float s in new[] { -1f, 1f }) { o.col = Go; o.Ring(V(0, s * r * .90f, 0), Vector3.up, .035f, .0045f, 26, 6); o.Gem(V(0, s * r * .90f, 0), V(0, s, 0), .033f, .033f, .017f, 12, M13.Emerald); for (int i = 0; i < 6; i++) { float a = i * Mathf.PI / 3; o.Ball(V(Mathf.Cos(a) * .040f, s * r * .86f, Mathf.Sin(a) * .040f), Vector3.one * .0045f, 6, 4); } }
+        for (int i = 0; i < 4; i++) { float a = (i * 90 + 20) * Mathf.Deg2Rad; Vector3 d = V(Mathf.Cos(a), 0, Mathf.Sin(a)); o.col = Go; o.Ring(d * r * .97f, d, .0215f, .0038f, 20, 5); o.Gem(d * r * .97f, d, .0195f, .0195f, .013f, 10, M13.Emerald); }
+        var om = Keep(o.Save("Orb")); var idle = Art("OrbIdle", "Chamber", Color.white, .88f, .8f); var ch = Art("OrbCharged", "Chamber", Color.white, .88f, .8f); foreach (var q in new[] { idle, ch }) { q.SetColor("_BaseColor", C(1f, .84f, .62f)); q.SetFloat("_Diffuse", 1.2f); q.SetFloat("_Env", 2.9f); } idle.SetFloat("_GemGlow", .28f); ch.SetFloat("_GemGlow", 3.6f); ch.SetColor("_SelfLight", C(.25f, 1.5f, .55f));
+        var cc = room.GetComponentInChildren<SalazarCrystal>(true); cc.body.GetComponent<MeshFilter>().sharedMesh = om; cc.idleMat = idle; cc.chargedMat = ch; cc.body.sharedMaterial = idle; cc.body.transform.localScale = Vector3.one; var bc = cc.GetComponent<BoxCollider>(); if (bc != null) { bc.size = Vector3.one * .148f; bc.center = Vector3.zero; EditorUtility.SetDirty(bc); } EditorUtility.SetDirty(cc); EditorUtility.SetDirty(cc.body);
+
+        // ---- the lock crystals: a fuller cluster, and what is left when they burst
+        Color w = C(1, 1, 1, 0); var lc = new M13(); lc.Crystal(Vector3.zero, Quaternion.Euler(3, 0, -2), .062f, .22f, .29f, 7, 11, w); for (int i = 0; i < 6; i++) { float a = i * 60 + (i * 37) % 22; lc.Crystal(V(0, -.14f, 0) + Quaternion.Euler(0, a, 0) * V(.044f, 0, 0), Quaternion.Euler(0, a, -(20 + i * 29 % 26)), .026f + .003f * (i % 3), .06f, .12f + .035f * (i * 2 % 5), 6, 20 + i, w); } for (int i = 0; i < 6; i++) { float a = i * 60 + 31; lc.Crystal(V(0, -.165f, 0) + Quaternion.Euler(0, a, 0) * V(.066f, 0, 0), Quaternion.Euler(0, a, -(38 + i * 17 % 20)), .014f, .03f, .055f + .012f * (i % 3), 5, 40 + i, w); } var lm = Keep(lc.Save("LockCrystal"));
+        var su = new M13(); for (int i = 0; i < 7; i++) { float a = i * 51; su.Crystal(V(0, -.17f, 0) + Quaternion.Euler(0, a, 0) * V(i == 0 ? 0 : .046f, 0, 0), Quaternion.Euler(0, a, -(i == 0 ? 4 : 18 + i * 5)), .030f, .05f, .035f + .010f * (i % 3), 5, 60 + i, w); } Keep(su.Save("LockStump"));
+        for (int k = 0; k < 3; k++) { var sh = new M13(); sh.Crystal(Vector3.zero, Quaternion.identity, .018f + .006f * k, .022f + .012f * k, .035f + .018f * (2 - k), 4 + k % 2, 70 + k, w); Keep(sh.Save("Shard" + k)); }
+        var gl = M("GemLock_Chamber"); gl.SetColor("_BaseColor", C(.40f, .055f, .72f)); gl.SetFloat("_GemGlow", 1.35f); foreach (var l in room.GetComponentsInChildren<SalazarLock>(true)) if (l.body != null) { l.body.GetComponent<MeshFilter>().sharedMesh = lm; EditorUtility.SetDirty(l.body); }
+
+        // ---- the ways of the snake: broken round tunnels with a ring of old stones
+        var hm = New("Hole", "SnakeRoom/V14Hole"); hm.SetTexture("_BaseMap", T(V12 + "Textures/castle_wall_slates_diff.jpg")); hm.SetTexture("_NoiseMap", noise); hm.SetFloat("_Radius", .94f); var fr = new M13(); var fs = new System.Random(9); Func<float> ff = () => (float)fs.NextDouble(); float an = 0; while (an < 350) { float wd = 17 + ff() * 13; if (an + wd > 352) wd = 360 - an; var q = Quaternion.Euler(0, 0, an + wd / 2); float r0 = .97f + ff() * .07f, dp = .20f + ff() * .09f; float len = 2 * 1.08f * Mathf.Sin(wd * .5f * Mathf.Deg2Rad) - .012f; fr.Box(q * V(r0 + dp / 2, 0, .012f + ff() * .02f), V(dp, len, .10f + ff() * .06f), .018f, q * Quaternion.Euler(0, 0, (ff() - .5f) * 7)); an += wd; } var fm = Keep(fr.Save("HoleRing"));
+        int holes = 0; foreach (var t in room.GetComponentsInChildren<Transform>(true)) if (t != null && t.name.StartsWith("Hole_")) { var hr = t.GetComponent<Renderer>(); if (hr == null) continue; hr.sharedMaterial = hm; EditorUtility.SetDirty(hr); var ls = t.localScale; Vector3 ax = ls.x <= ls.y && ls.x <= ls.z ? V(1, 0, 0) : ls.y <= ls.z ? V(0, 1, 0) : V(0, 0, 1); Vector3 toC = room.TransformPoint(V(0, 3, 0)) - t.position; if (Vector3.Dot(toC, t.rotation * ax) < 0) ax = -ax; Vector3 nn = t.rotation * ax; string rn = "V14_Ring_" + t.name.Substring(5); var old = F(room, rn); if (old != null) UnityEngine.Object.DestroyImmediate(old.gameObject); if (nn.y > .7f) continue; var g = Put(t.parent, rn, fm, M("Stone_Chamber")); g.name = rn; g.transform.position = t.position; g.transform.rotation = Quaternion.LookRotation(nn) * Quaternion.Euler(0, 0, holes * 67); holes++; }
+
+        // ---- the spellbook: parchment, drawn snowflake
+        var gb = F("GlaciusBook"); foreach (var side in new[] { "PagesLeft", "PagesRight" }) { bool rg = side == "PagesRight"; var pm = New(rg ? "PageR" : "PageL", "SnakeRoom/V14Page"); pm.SetTexture("_BaseMap", T(D14 + "Textures/V14_page.png")); pm.SetVector("_Min", new Vector4(rg ? 0 : -.3f, -.2f)); pm.SetVector("_Max", new Vector4(rg ? .3f : 0, .2f)); pm.SetFloat("_Mirror", rg ? 0 : 1); foreach (var pr in gb.GetComponentsInChildren<Renderer>(true)) if (pr.name == side) { pr.sharedMaterial = pm; EditorUtility.SetDirty(pr); } }
+        var fk = New("Flake", "SnakeRoom/V14Flake"); fk.SetTexture("_BaseMap", T(D14 + "Textures/V14_flake.png")); fk.SetColor("_Color", C(.35f, .75f, 1f)); var ge = F(gb, "Gesture"); if (ge != null) { var gr = ge.GetComponent<Renderer>(); gr.sharedMaterial = fk; ge.localScale = Vector3.one * .17f; ge.localPosition = V(-.150f, ge.localPosition.y, .068f); EditorUtility.SetDirty(gr); EditorUtility.SetDirty(ge); }
+
+        foreach (var tm in gb.GetComponentsInChildren<TMPro.TextMeshPro>(true)) { var rt = tm.rectTransform; if (tm.name == "Title") { rt.sizeDelta = new Vector2(.195f, .10f); rt.localPosition = V(.152f, rt.localPosition.y, .092f); } else if (tm.name == "Description") { rt.sizeDelta = new Vector2(.205f, .13f); rt.localPosition = V(.152f, rt.localPosition.y, -.078f); } else if (tm.name == "MarginNote") { rt.sizeDelta = new Vector2(.195f, .10f); rt.localPosition = V(-.150f, rt.localPosition.y, -.085f); } else continue; tm.enableAutoSizing = true; tm.fontSizeMin = .02f; if (tm.fontSizeMax < tm.fontSize || tm.fontSizeMax > 1.2f) tm.fontSizeMax = Mathf.Max(.02f, tm.fontSize); EditorUtility.SetDirty(tm); EditorUtility.SetDirty(rt); }
+        // ---- treasure room: painting, ice
+        var pt = New("Painting", "SnakeRoom/V14Painting"); pt.SetTexture("_BaseMap", T(D14 + "Textures/V14_painting.png")); pt.SetTexture("_NoiseMap", noise);
+        var im = New("KeyIce", "SnakeRoom/V14Ice"); im.SetTexture("_BaseMap", T("Assets/SnakeRoom/Resources/V13_ice.png")); im.SetTexture("_EnvCube", Env); im.SetColor("_Light", C(.56f, .66f, .76f)); var ice = F("SalazarIce"); foreach (var q in ice.GetComponentsInChildren<Renderer>(true)) if (q.name.StartsWith("Ice")) { q.sharedMaterial = im; EditorUtility.SetDirty(q); }
+        // ---- flat gold and bronze trims of the treasure room become real metal
+        var trim = Art("Trim", "Treasure", Color.white, .85f, 1f); trim.SetFloat("_UseVC", 0); trim.SetColor("_BaseColor", C(.40f, .26f, .11f)); trim.SetFloat("_Env", 2.4f); trim.SetFloat("_Bump", .5f); foreach (var q in room.GetComponentsInChildren<Renderer>(true)) if (q.sharedMaterial != null && (q.sharedMaterial.name == "V12_Salazar_BronzeSolid_Treasure" || q.sharedMaterial.name == "V12_Salazar_GoldSolid_Treasure")) { q.sharedMaterial = trim; EditorUtility.SetDirty(q); }
+        // ---- the writing on the walls
+        var ink = New("Inscription", "SnakeRoom/V14Inscription"); ink.SetTexture("_NoiseMap", noise);
+        Debug.Log("[V14] rings " + holes + ", orb " + om.triangles.Length / 3 + " tris, lock " + lm.triangles.Length / 3 + " tris.");
+    }
+}

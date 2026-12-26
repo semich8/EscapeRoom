@@ -1,7 +1,7 @@
 // SnakeRoom/V13Eye: a reptile's eye on a ball: slit pupil, fibrous iris, dark rim, wet highlight. Looks along the ball's +Z. _Color is dimmed by the Basilisk script (0 = dead).
 Shader "SnakeRoom/V13Eye"
 {
-    Properties { _Color ("Iris colour", Color) = (1, 0.8, 0.15, 1) [NoScaleOffset] _BaseMap ("Noise", 2D) = "gray" {} _Slit ("Slit width", Range(0.02, 0.4)) = 0.10 }
+    Properties { _Color ("Iris colour", Color) = (1, 0.8, 0.15, 1) [NoScaleOffset] _BaseMap ("Noise", 2D) = "gray" {} _Slit ("Slit width", Range(0.02, 0.4)) = 0.13 }
     SubShader
     {
         Tags { "RenderType" = "Opaque" "Queue" = "Geometry" "RenderPipeline" = "UniversalPipeline" }
@@ -32,7 +32,7 @@ Shader "SnakeRoom/V13Eye"
                 float slit = abs(q.x) / (_Slit * saturate(1.0 - q.y * q.y * 1.9) + 1e-3);
                 half pupil = smoothstep(0.8, 1.15, slit);
                 half iris = 1.0 - smoothstep(0.70, 0.92, r);
-                half3 inner = lerp(_Color.rgb * half3(1.0, 0.95, 0.75), _Color.rgb * half3(0.75, 0.30, 0.08), smoothstep(0.15, 0.80, r));
+                half3 inner = lerp(_Color.rgb * half3(1.0, 1.04, 0.80), _Color.rgb * half3(0.62, 0.46, 0.10), smoothstep(0.15, 0.80, r));
                 half3 c = inner * (0.30 + 1.15 * fib * fib2 * 1.6) * iris * pupil;
                 c += _Color.rgb * exp(-max(slit - 1.0, 0.0) * 1.6) * pupil * iris * 0.45;
                 float3 N = normalize(i.n), Vw = normalize(GetCameraPositionWS() - i.ws); float3 L = normalize(_WandLight.xyz - i.ws + 1e-4);

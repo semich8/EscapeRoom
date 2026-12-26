@@ -36,6 +36,7 @@ Shader "SnakeRoom/BakedPBR"
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
+            #pragma multi_compile_instancing
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
             TEXTURE2D(_BaseMap);
@@ -63,12 +64,12 @@ Shader "SnakeRoom/BakedPBR"
 
             #include "Assets/SnakeRoom/Shaders/SnakeRoomPBR.hlsl"
 
-            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; };
-            struct Varyings { float4 positionCS : SV_POSITION; float3 normalWS : TEXCOORD1; float2 uv : TEXCOORD0; float3 positionWS : TEXCOORD2; };
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Varyings { float4 positionCS : SV_POSITION; float3 normalWS : TEXCOORD1; float2 uv : TEXCOORD0; float3 positionWS : TEXCOORD2; UNITY_VERTEX_OUTPUT_STEREO };
 
             Varyings vert(Attributes i)
             {
-                Varyings o;
+                Varyings o; UNITY_SETUP_INSTANCE_ID(i); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);      // V14: both eyes on Quest (single pass)
                 o.positionWS = TransformObjectToWorld(i.positionOS.xyz);
                 o.positionCS = TransformWorldToHClip(o.positionWS);
                 o.normalWS = TransformObjectToWorldNormal(i.normalOS);
@@ -78,6 +79,7 @@ Shader "SnakeRoom/BakedPBR"
 
             half4 frag(Varyings i) : SV_Target
             {
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
                 float3 Ng = normalize(i.normalWS);
                 half4 t = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, SRAlbedoUV(i.positionWS, Ng, i.uv));
                 half cavity, smoothV;

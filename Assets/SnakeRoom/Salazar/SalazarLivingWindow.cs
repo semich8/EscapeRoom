@@ -60,6 +60,15 @@ public class SalazarLivingWindow : MonoBehaviour
     void Start()
     {
         if (pictureCamera == null || window == null) { Debug.LogError("[Salazar] WINDOW: the picture camera or the window surface is not set."); return; }
+        // V14: an enchanted painting (one shader, one texture). The second camera and its miniature world are switched off: a big saving on Quest 2.
+        var paint = SnakeRoomV13Art.I != null ? SnakeRoomV13Art.I.T("Painting") : null;
+        var pr = window.GetComponent<Renderer>();
+        if (paint != null && pr != null)
+        {
+            pr.sharedMaterial = paint; pictureCamera.enabled = false;
+            var an = pictureCamera.GetComponentInParent<Animator>(); if (an != null) an.gameObject.SetActive(false); else pictureCamera.gameObject.SetActive(false);
+            enabled = false; return;
+        }
         // a fresh RenderTexture and a private copy of the surface material, both made now
         m_Texture = new RenderTexture(512, 384, 16, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { name = "Salazar_WindowView_Runtime", antiAliasing = 1, useMipMap = false, autoGenerateMips = false };
         m_Texture.Create();

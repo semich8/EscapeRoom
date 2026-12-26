@@ -1,0 +1,8 @@
+V14 "Premium cinematic realism" - origin of the new content
+
+Textures (V14/Textures: V14_scales, V14_page, V14_flake, V14_painting)  generated for this project by a script, no external source.
+Meshes (V13_Orb, V13_LockCrystal, V13_LockStump, V13_Shard0-2, V13_HoleRing, V13_Motes, Basilisk skull and jaw, chest, stand, brazier)  built by the editor code in V13/Editor and V14/Editor.
+Shaders (V14/Shaders)  written for this project.
+Sound of the breaking crystal  synthesised in SalazarFx.Shatter().
+
+No new third-party asset was added in V14. Third-party textures already in the project (Poly Haven and ambientCG, CC0) are listed in the V12 / V13 folders.

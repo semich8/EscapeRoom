@@ -552,8 +552,10 @@ public class SnakeRoomStage9 : MonoBehaviour
         var art = SnakeRoomV13Art.I;
         if (art != null && art.M("Brazier") != null)
         {
-            art.Put(holder, "Brazier", art.T("Metal_Chamber"));
+            art.Put(holder, "Brazier", art.T("Bronze_Chamber"));
             var coals = bowl.transform.Find("Flame/Coals");
+            var flame = bowl.transform.Find("Flame");
+            if (flame != null && art.T("EmberOrange") != null) art.Put(flame, "Motes", art.T("EmberOrange")).transform.position = holder.position + Vector3.up * 1.4f;
             Debug.Log("[SnakeRoom V13] Bronze serpent brazier" + (coals != null ? "." : " (no coals found)."));
             return;
         }
@@ -686,8 +688,8 @@ public class SnakeRoomStage9 : MonoBehaviour
         if (v13)
         {
             // V13: an old altar for the shield: stepped octagonal stone, bronze serpents, a socket ring that glows when it is time to bring the shield
-            art.Put(holder, "StandStone", art.T("Stone_Chamber"));
-            art.Put(holder, "StandMetal", art.T("Metal_Chamber"));
+            art.Put(holder, "StandStone", art.T("Malachite_Chamber"));
+            art.Put(holder, "StandMetal", art.T("Bronze_Chamber"));
             art.Put(holder, "StandGlow", m_PedRunes);
             art.Put(holder, "StandFloorGlow", m_PedFloor);
         }
@@ -719,7 +721,7 @@ public class SnakeRoomStage9 : MonoBehaviour
             ring.SetParent(landing, false);
             ring.localPosition = new Vector3(0f, -0.14f, 0f);
             ring.localRotation = Quaternion.identity;
-            if (v13) art.Put(ring, "StandCradle", art.T("Metal_Chamber"));
+            if (v13) art.Put(ring, "StandCradle", art.T("Bronze_Chamber"));
             else Piece(ring, "RingSteel", Torus(0.88f, 0.04f, 44, 8), steel, Vector3.zero);
             if (!v13) Piece(ring, "RingGlow", Torus(0.79f, 0.014f, 44, 5), m_PedRunes, new Vector3(0f, 0.01f, 0f));
         }
@@ -1087,7 +1089,7 @@ public class SnakeRoomStage9 : MonoBehaviour
             bool dark = !m_Revealed;
             if (dark)
             {
-                Color c = m_Room.ambientColor * 0.15f;
+                Color c = m_Room.ambientColor * 0.05f;
                 if (RenderSettings.ambientLight != c)
                 {
                     RenderSettings.ambientLight = c;

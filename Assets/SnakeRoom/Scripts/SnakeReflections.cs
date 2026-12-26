@@ -99,7 +99,7 @@ public class SnakeReflections : MonoBehaviour
     const float MaskScale = 0.85f;            // the stencil patch is smaller than the visible water, so the soft edge hides its hard edge
     const float PuddleLift = 0.012f;         // water sits a hair above the floor
 
-    static readonly int ColorId = Shader.PropertyToID("_Color");
+    static readonly int ColorId = Shader.PropertyToID("_Color"), GlowId = Shader.PropertyToID("_Glow");
     static readonly int PlaneId = Shader.PropertyToID("_Plane");
     static readonly int ClipMinId = Shader.PropertyToID("_ClipMin");
     static readonly int ClipMaxId = Shader.PropertyToID("_ClipMax");
@@ -550,6 +550,7 @@ public class SnakeReflections : MonoBehaviour
                 colour *= eyeBoost;
             else
                 colour += new Color(glow, glow, glow, 0f);
+            block.SetFloat(GlowId, m_IsEye[i] ? 1f : 0f);      // V14: only the eyes shine in the wet floor, the skin stays dark
             block.SetColor(ColorId, colour * tint * (brightness * reflectionBoost));
             block.SetVector(PlaneId, plane);
             block.SetVector(ClipMinId, clipMin);
@@ -589,6 +590,7 @@ public class SnakeReflections : MonoBehaviour
             // Stage 4d: the marker turns orange-red and thicker when this beam is close to the player (time to step away).
             float threat = basilisk.BeamThreat;
             Color markerColor = Color.Lerp(beamReflectionColor, new Color(1f, 0.35f, 0.12f), threat);
+            block.SetFloat(GlowId, 0.45f);
             block.SetColor(ColorId, markerColor * (puddleBrightness * reflectionBoost * 0.8f * (1f + 0.4f * threat)));
             block.SetVector(PlaneId, plane);
             block.SetVector(ClipMinId, clipMin);

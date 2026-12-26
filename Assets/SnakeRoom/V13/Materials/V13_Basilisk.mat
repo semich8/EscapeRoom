@@ -30,7 +30,7 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _BumpMap:
-        m_Texture: {fileID: 2800000, guid: c62538fc1ad388047896de15dda75dc5, type: 3}
+        m_Texture: {fileID: 2800000, guid: dba465a78a2fa7b49bd9f0f1200a624b, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _VolCol:
@@ -43,10 +43,10 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _BumpScale: 1.05
+    - _BumpScale: 1.45
     - _DetailNorm: 0.45
-    - _Gloss: 0.55
-    - _GlossPower: 60
+    - _Gloss: 0.42
+    - _GlossPower: 38
     - _ShedBump: 1
     - _ShedMode: 1
     - _StoneAmount: 0

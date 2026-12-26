@@ -7,6 +7,7 @@ Shader "SnakeRoom/MirrorSnake"
     {
         [IntRange] _StencilRef ("Stencil number", Range(1, 255)) = 1
         _Color ("Colour", Color) = (0.2, 0.4, 0.2, 1)
+        _Glow ("Glow in the wet floor: 1 eyes, 0.45 gaze, 0 skin", Float) = 0
         _Plane ("Mirror plane (normal.xyz, d)", Vector) = (0, 1, 0, 0)
         _ClipMin ("Room box min", Vector) = (-100, -100, -100, 0)
         _ClipMax ("Room box max", Vector) = (100, 100, 100, 0)
@@ -38,7 +39,7 @@ Shader "SnakeRoom/MirrorSnake"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
-                float4 _Color;
+                float4 _Color; float _Glow;
                 float4 _Plane;
                 float4 _ClipMin;
                 float4 _ClipMax;
@@ -93,6 +94,19 @@ Shader "SnakeRoom/MirrorSnake"
                 float3 v = normalize(input.viewWS);
                 float rim = 1.0 - abs(dot(n, v));
                 float fade = saturate(1.0 - input.dist / max(0.01, _FadeDistance));
+                if (abs(_Plane.y) > 0.5)
+                {
+                    // V14: the wet floor. The snake's own dark skin, lit along its edge, seen only where water stands between the stones, stretched and broken by ripples
+                    float2 g = input.positionCS.xy * 0.0; float3 at = input.original - 2.0 * (dot(_Plane.xyz, input.original) + _Plane.w) * _Plane.xyz;
+                    float3 vd = normalize(input.viewWS); float2 fl = at.xz + vd.xz * (input.dist / max(vd.y, 0.12));      // the point of the floor we look at
+                    float wob = sin(fl.x * 7.0 + _Time.y * 1.1 + sin(fl.y * 4.0)) * sin(fl.y * 8.0 - _Time.y * 0.9);
+                    float pool = sin(fl.x * 1.31 + 0.7) * sin(fl.y * 1.13 + 1.9) + 0.55 * sin(fl.x * 2.9 + fl.y * 1.7) + 0.35 * sin(fl.y * 5.3 - fl.x * 3.1);
+                    float wet = smoothstep(-0.55, 0.65, pool + wob * 0.18); float fres = 0.30 + 0.70 * pow(1.0 - saturate(vd.y), 2.5);
+                    float glowing = saturate(_Glow);
+                    float3 skin = float3(0.010, 0.015, 0.008) + float3(0.150, 0.120, 0.065) * pow(rim, 2.2) + float3(0.030, 0.034, 0.018) * saturate(n.y * 0.5 + 0.5);
+                    float3 c = lerp(skin, float3(1.0, 0.74, 0.16) * 0.55, glowing);
+                    return half4(MixFog(c, input.fogFactor), wet * fres * lerp(0.85, 0.75, glowing) * (glowing > 0.2 && glowing < 0.9 ? 0.30 * pow(1.0 - rim, 3.0) : 1.0) * lerp(0.25, 1.0, fade));
+                }
                 // V13: water, not a hole in the floor: the copy is see-through, brighter where the snake turns away from us, and broken up by small ripples
                 float2 q = input.original.xz;
                 float ripple = sin(q.x * 9.0 + _Time.y * 1.7 + sin(q.y * 5.0 + _Time.y)) * sin(q.y * 11.0 - _Time.y * 1.3);

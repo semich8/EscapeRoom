@@ -99,6 +99,21 @@ public static class SalazarFx
         return s_Hit = Finish("Hit", d, 0.85f);
     }
 
+    static AudioClip s_Shatter;
+    /// <summary>V14: a crystal bursts: a sharp crack, a spray of glassy pings and falling splinters. 1.5 s.</summary>
+    public static AudioClip Shatter()
+    {
+        if (s_Shatter != null) return s_Shatter;
+        int n = (int)(1.5f * SR); var d = new float[n]; var rnd = new System.Random(41);
+        for (int i = 0; i < n; i++) { float t = i / (float)SR; float w = (float)rnd.NextDouble() * 2f - 1f; d[i] = w * Mathf.Exp(-t * 38f) * 0.9f + w * Mathf.Exp(-t * 7f) * 0.10f + Mathf.Sin(Tau * 95f * t) * Mathf.Exp(-t * 22f) * 0.6f; }
+        for (int k = 0; k < 34; k++)
+        {
+            float at = 0.01f + Mathf.Pow((float)rnd.NextDouble(), 1.7f) * 1.0f, f = 1900f + (float)rnd.NextDouble() * 4600f, a = 0.26f * (1f - at * 0.65f) * (0.4f + (float)rnd.NextDouble()), dec = 16f + (float)rnd.NextDouble() * 34f; int s0 = (int)(at * SR);
+            for (int i = s0; i < n; i++) { float t = (i - s0) / (float)SR; float e = Mathf.Exp(-t * dec); if (e < 0.002f) break; d[i] += a * e * (Mathf.Sin(Tau * f * t) + 0.5f * Mathf.Sin(Tau * f * 1.51f * t)); }
+        }
+        return s_Shatter = Finish("Shatter", d, 0.9f);
+    }
+
     /// <summary>The magic chamber opening: a low stone rumble, a creak and a bright chime at the end. 1.9 s.</summary>
     public static AudioClip Open()
     {

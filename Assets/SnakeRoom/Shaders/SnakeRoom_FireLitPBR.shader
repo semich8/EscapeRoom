@@ -184,13 +184,15 @@ Shader "SnakeRoom/FireLitPBR"
             #if defined(_SRVOL)
                 // the volume scales with the room's own ambient light: black before the first Lumos, as the game wants it
                 half3 volIrr, volL; half volD, volAo;
-                half volK = saturate(dot(input.lighting, half3(0.33, 0.34, 0.33)) * 190.0); volK *= volK * (half)_VolGain * _Lit * lerp(0.13, 1.0, saturate(max(_WandLightColor.r, max(_WandLightColor.g, _WandLightColor.b)) * 1.5));   // the room only opens up with Lumos
+                half volK = saturate(dot(input.lighting, half3(0.33, 0.34, 0.33)) * 190.0); volK *= volK * (half)_VolGain * _Lit * lerp(0.030, 1.0, saturate(max(_WandLightColor.r, max(_WandLightColor.g, _WandLightColor.b)) * 1.5));   // the room only opens up with Lumos
                 volLit = SRVolLight(input.positionWS, Ng, N, volIrr, volL, volD, volAo) * volK;
+                { half vl = dot(volLit, half3(0.3, 0.55, 0.15)); volLit = lerp(vl.xxx, volLit, 0.74) * lerp(0.42, 1.18, smoothstep(0.02, 0.55, vl)); }      // V14: pools of light, cooler and deeper shadow between them
                 cavity *= lerp(0.45, 1.0, volAo);
                 half volNh = saturate(dot(N, normalize(volL + V)));
                 fireSpec += specTint * volIrr * (volK * volD * (half)pow(volNh, 4.0 + 60.0 * smoothV) * (0.3 + 2.0 * smoothV));
                 env += SRVolColor(input.positionWS + R * 1.2) * specTint * (volK * (half)_EnvStrength * 2.0);
             #endif
+                { half fl = dot(fire, half3(0.35, 0.5, 0.15)); half warm = saturate((fire.r - fire.g) * 4.0 / (fire.r + 0.02)); fire = lerp(fire, lerp(fl.xxx, fire, 0.62) * 0.78, warm); }      // V14: firelight without the orange paint
                 half3 color = diffuseAlbedo * (volLit + input.lighting + wand * _Lit + fire + SRCoolFill((half3)N) * _Lit + _SelfLight.rgb) * cavity + fireSpec + env * _Lit;
                 color = lerp(MixFog(color, input.fogFactor), color, saturate(beam * 2.0) * 0.6 * _Lit);
                 color += _WandLightColor.rgb * (falloff * 0.12 * (1.0 - ComputeFogIntensity(input.fogFactor)));

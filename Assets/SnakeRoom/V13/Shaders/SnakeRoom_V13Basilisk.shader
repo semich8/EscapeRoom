@@ -159,15 +159,16 @@ Shader "SnakeRoom/V13Basilisk"
                 // colour of the scales: dark saddle blotches on the back, olive flanks, old-ivory belly plates
                 half blotch = smoothstep(0.44, 0.58, big.r + 0.25 * mid.g - 0.10 - around * 0.35);
                 half3 scales = lerp(_SideColor.rgb, _BackColor.rgb, saturate(blotch + 0.55 * smoothstep(0.45, 0.0, around)));
-                scales *= 0.55 + 0.95 * t.b;
-                scales *= lerp(0.18, 1.12, t.a);
+                scales *= 0.32 + 1.35 * t.b * (0.6 + 0.8 * mid.r);
+                half old = smoothstep(0.62, 0.86, mid.g * 0.55 + t.b * 0.5); scales = lerp(scales, half3(0.155, 0.150, 0.105), old * 0.55);      // dry, worn scales
+                scales *= lerp(0.05, 1.25, t.a * t.a);
                 half belly = smoothstep(0.70, 0.77, around);
                 float plate = frac(uv.y * _Rep * 9.0);
                 half seam = smoothstep(0.0, 0.10, plate) * smoothstep(1.0, 0.93, plate);
                 scales = lerp(scales, _BellyColor.rgb * (0.55 + 0.6 * mid.r) * lerp(0.18, 1.0, seam), belly);
                 half3 albedo = lerp(scales * _Tint.rgb, _FleshColor.rgb * (0.55 + 0.9 * mid.g), flesh);
                 albedo = lerp(albedo, _BoneColor.rgb * (0.65 + 0.5 * mid.r) , bone);
-                half gloss = lerp(0.35 + 0.65 * t.a, 0.9, saturate(flesh + bone * 0.6));
+                half gloss = lerp((0.12 + 0.75 * t.a * t.a) * (0.35 + 1.0 * mid.b), 0.9, saturate(flesh + bone * 0.6));
 
                 half3 Ng = normalize(input.normalWS);
                 half3 tangentWS = normalize(input.tangentWS.xyz + 1e-4);
@@ -182,7 +183,7 @@ Shader "SnakeRoom/V13Basilisk"
                 half luma = dot(albedo, half3(0.3, 0.59, 0.11));
                 half4 fine = SAMPLE_TEXTURE2D(_NoiseMap, sampler_NoiseMap, uv * float2(11.0, 11.0));
                 half crack = smoothstep(0.10, 0.02, SAMPLE_TEXTURE2D(_NoiseMap, sampler_NoiseMap, uv * float2(1.6, 1.6) + (mid.rg - 0.5) * 0.09).a);
-                half3 stoneAlbedo = half3(0.205, 0.235, 0.245) * lerp(0.22, 1.0, saturate(t.a * t.a * skin + (1.0 - skin) * 0.7)) * (0.35 + 0.65 * smoothstep(0.25, 0.75, mid.g) + 0.45 * (fine.b - 0.35));
+                half3 stoneAlbedo = half3(0.150, 0.180, 0.195) * lerp(0.22, 1.0, saturate(t.a * t.a * skin + (1.0 - skin) * 0.7)) * (0.35 + 0.65 * smoothstep(0.25, 0.75, mid.g) + 0.45 * (fine.b - 0.35));
                 stoneAlbedo = lerp(stoneAlbedo, half3(0.060, 0.085, 0.045), smoothstep(0.52, 0.78, mid.r * 0.6 + big.r * 0.4) * 0.75);      // moss in the hollows
                 stoneAlbedo *= (1.0 - 0.9 * crack) * (1.0 - 0.72 * flesh);
                 albedo = lerp(albedo, stoneAlbedo, stone);
@@ -191,6 +192,7 @@ Shader "SnakeRoom/V13Basilisk"
                 half falloff, beam;
                 half3 wand = WandLight(input.positionWS, normalWS, falloff, beam);
                 half3 fire = SRFireLight(input.positionWS, normalWS);
+                { half fl = dot(fire, half3(0.35, 0.5, 0.15)); half warm = saturate((fire.r - fire.g) * 4.0 / (fire.r + 0.02)); fire = lerp(fire, fl.xxx * half3(1.06, 1.0, 0.90) + (fire - fl.xxx) * lerp(0.55, 0.15, stone), warm); }
                 half open = lerp(0.10, 1.0, saturate(max(_WandLightColor.r, max(_WandLightColor.g, _WandLightColor.b)) * 1.5));
                 half3 volLit = 0, volIrr = 0;
             #if defined(_SRVOL)
@@ -200,7 +202,7 @@ Shader "SnakeRoom/V13Basilisk"
                     half volK = saturate(dot(input.lighting, half3(0.33, 0.34, 0.33)) * 190.0);
                     volK *= volK * (half)_VolGain * open;
                     volIrr *= volK;
-                    volLit = vol * volK;
+                    volLit = vol * volK; volLit = lerp(volLit, dot(volLit, half3(0.35, 0.5, 0.15)).xxx, 0.65 * stone);
                     half volNh = saturate(dot(normalWS, normalize(volL + V)));
                     volLit += volIrr * (gloss * 1.6 * pow(volNh, 34.0));
                 }

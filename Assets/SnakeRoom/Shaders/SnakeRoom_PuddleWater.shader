@@ -71,8 +71,8 @@ Shader "SnakeRoom/PuddleWater"
                 float3 v = normalize(GetWorldSpaceViewDir(input.positionWS));
                 float fresnel = pow(1.0 - saturate(dot(n, v)), 3.0);
 
-                float3 deep = float3(0.02, 0.08, 0.12);
-                float3 sheen = float3(0.18, 0.32, 0.38); // 6c: calmer, less self-glow
+                float3 deep = float3(0.006, 0.009, 0.009);      // V14: black standing water between the stones, not a blue sheet
+                float3 sheen = float3(0.085, 0.095, 0.088); // 6c: calmer, less self-glow
                 float3 colour = lerp(deep, sheen, 0.10 + 0.55 * fresnel);
 
                 // a few glints (a fixed pale light above the room)
@@ -82,7 +82,9 @@ Shader "SnakeRoom/PuddleWater"
 
                 float edge = 1.0 - smoothstep(0.7, 1.0, input.uv.x);
                 float wetRim = smoothstep(0.55, 0.85, input.uv.x) * edge;    // a slightly lighter wet edge
-                colour += wetRim * 0.10;
+                colour += wetRim * 0.012;
+                float pool = sin(p.x * 1.31 + 0.7) * sin(p.y * 1.13 + 1.9) + 0.55 * sin(p.x * 2.9 + p.y * 1.7) + 0.35 * sin(p.y * 5.3 - p.x * 3.1);
+                edge *= smoothstep(-0.55, 0.65, pool);      // the same pools as in SnakeRoom_MirrorSnake
                 // stage 8: the glints fade out together with the water (before Lumos the water is almost invisible: _Color.a is then nearly 0)
                 float glintStrength = saturate(_Color.a * 4.0);
                 float alpha = _Color.a * edge * (0.75 + 0.5 * fresnel) + glint * 0.25 * edge * glintStrength;

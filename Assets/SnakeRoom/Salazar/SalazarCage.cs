@@ -32,7 +32,7 @@ public class SalazarCage : MonoBehaviour
 
     [Header("Texts (Hebrew, short)")]
     public string msgLocked = "";
-    public string msgCrystal = "הגביש מתעורר כשאוחזים בו ולוחצים על ההדק.";
+    public string msgCrystal = "יש לטעון את כדור הקסם בלחיצה על ההדק בזמן שאוחזים בו.";
     public string msgProgress1 = "";
     public string msgProgress2 = "";
     public string msgOpen = "";
@@ -441,11 +441,12 @@ public class SalazarCage : MonoBehaviour
         StopAllCoroutines();
         FinishRiders();
         HoldBookHeight(false);
-        Unlocked = false;
-        Count = 0;
+        // V14: what the player has already broken stays broken, also after being turned to stone. An opened cage stays open.
         m_TaskAdded = false;
         m_WasShown = false;
-        foreach (var l in locks) if (l != null) l.ResetLock();
+        if (locks.Length > 0 && Count >= locks.Length) Unlocked = true;      // turned to stone in the second between the last crystal and the opening
+        if (Unlocked) { if (crystal != null) crystal.ResetCrystal(); if (parts != null) parts.SetActive(false); Restore(); return; }
+        foreach (var l in locks) if (l != null && !l.Neutralised) l.ResetLock();
         if (crystal != null) crystal.ResetCrystal();
         if (animator != null && animator.isActiveAndEnabled) animator.SetTrigger("Close");
         ApplyClosedPose();
