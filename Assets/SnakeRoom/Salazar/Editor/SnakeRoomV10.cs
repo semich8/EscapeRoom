@@ -28,12 +28,15 @@ public static class SnakeRoomV10
     const string PropsName = "V10_Props";
     const string ScanDir = Root + "/Textures/Scan";
     const string ScanBackupFile = BackupDir + "/scan_backup.txt";
-    const float Marker = 2f;                      // V10.1 marker (V10 wrote 1: such a material is re-configured once)
+    const float Marker = 3f;                      // V10.2 marker (V10 wrote 1, V10.1 wrote 2: such a material is re-configured once)
     static Texture2D scanAshlarA, scanAshlarN, scanAshlarM, scanDressA, scanDressN, scanDressM, scanWoodN, scanMetalN;
     static bool scanReady;
     static HashSet<string> scanSaved;
+    static Dictionary<string, string[]> scanOrig = new Dictionary<string, string[]>();
     static StringBuilder scanBackupSb;
     const string CandleDir = Root + "/CC0/brass_candleholders";
+    const string GobletDir = Root + "/CC0/brass_goblets";
+    const string ChaliceName = "V10_Chalice";
     static readonly string[] MaterialFolders = { "Assets/SnakeRoom/Materials", "Assets/SnakeRoom/Salazar/Generated", "Assets/GameFlow" };
 
     enum Cls { Skip, Stone, Wood, Metal }
@@ -92,6 +95,7 @@ public static class SnakeRoomV10
         var scene = SceneManagerActive();
         int trims = RemoveTrims(scene);
         RemoveProps(scene);
+        RemoveChalice(scene);
         AssetDatabase.SaveAssets();
         if (scene.IsValid()) { UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(scene); UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene); }
         Debug.Log(Tag + " REVERT: " + back + " material(s) are back on their old shader, " + trims + " moulding group(s) removed. (The generated textures stay in " + TexDir + ".)");
@@ -177,7 +181,8 @@ public static class SnakeRoomV10
         EnsureKeepMaterials();
         int trims = BuildTrims(scene);
         int props = 0;
-        try { props = BuildProps(scene, shFire); } catch (System.Exception e) { Debug.LogWarning(Tag + " PROPS: skipped (" + e.Message + ")."); }
+        try { props += BuildFireBowls(scene, shFire); } catch (System.Exception e) { Debug.LogWarning(Tag + " BOWL: skipped (" + e.Message + ")."); }
+        try { props += BuildProps(scene, shFire); } catch (System.Exception e) { Debug.LogWarning(Tag + " PROPS: skipped (" + e.Message + ")."); }
         WireRoom(scene, shFire, metalN);
         Debug.Log(Tag + " UPGRADE: " + upgraded + " material(s) switched now (stone " + stone + ", wood " + wood + ", metal " + metal + "), " + already + " were already upgraded (left as they are), "
                   + skipped + " effect / unlit / special ones skipped on purpose, " + other + " use other shaders (not touched). Mouldings: " + trims + " group(s). Candelabra: " + props + ". Old shaders are listed in " + BackupFile + ".");
@@ -256,7 +261,7 @@ public static class SnakeRoomV10
         string n = m.name.ToLowerInvariant();
         if (scanReady)
         {
-            if (c == Cls.Stone) { ConfigureScanStone(m, n); return; }
+            if (c == Cls.Stone) { ConfigureStone(m, n); return; }
             // wood and metal keep their own colour; the detail is a REAL scan (fine grained wood, hammered metal) instead of invented noise, and the highlights are soft
             bool wood = c == Cls.Wood;
             Set(m, "_DetailNormal", wood ? scanWoodN : scanMetalN);
@@ -286,6 +291,28 @@ public static class SnakeRoomV10
         SetF(m, "_V10Applied", Marker);
     }
 
+    /// <summary>
+    /// V10.2: the big ashlar wall texture looked like cartoon bricks with thick black mortar on every surface, so it is NOT used any more. Walls, floors and ceilings go back to their own original colour map
+    /// (restored from the backup written by V10.1 if it was replaced) with no extra relief laid over it. Only real carved columns / pillars (and the mouldings) get the carved-stone scan set.
+    /// </summary>
+    static void ConfigureStone(Material m, string n)
+    {
+        if (n.Contains("pillar") || n.Contains("column")) { ConfigureScanStone(m, n); return; }
+        string path = AssetDatabase.GetAssetPath(m);
+        string[] orig;
+        if (!string.IsNullOrEmpty(path) && scanOrig.TryGetValue(path, out orig) && orig.Length >= 3)
+        {
+            if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", string.IsNullOrEmpty(orig[1]) ? null : AssetDatabase.LoadAssetAtPath<Texture2D>(orig[1]));
+            var c = orig[2].Split(',');
+            if (c.Length == 4 && m.HasProperty("_BaseColor"))
+                m.SetColor("_BaseColor", new Color(float.Parse(c[0], System.Globalization.CultureInfo.InvariantCulture), float.Parse(c[1], System.Globalization.CultureInfo.InvariantCulture),
+                                                   float.Parse(c[2], System.Globalization.CultureInfo.InvariantCulture), float.Parse(c[3], System.Globalization.CultureInfo.InvariantCulture)));
+        }
+        SetF(m, "_DetailMode", 0f); SetF(m, "_DetailStrength", 0f); SetF(m, "_Cavity", 0f);
+        SetF(m, "_Smoothness", 0.2f); SetF(m, "_Metallic", 0f); SetF(m, "_EnvStrength", 0.05f);
+        SetF(m, "_V10Applied", Marker);
+    }
+
     /// <summary>Stone: a matching scan set (colour + normal + occlusion/roughness, all from the same stone, all projected the same way). Pillars, columns and marble get the carved "dressed" stone, the rest the ashlar wall.</summary>
     static void ConfigureScanStone(Material m, string n)
     {
@@ -296,7 +323,7 @@ public static class SnakeRoomV10
         Set(m, "_DetailNormal", dressed ? scanDressN : scanAshlarN);
         Set(m, "_MaskMap", dressed ? scanDressM : scanAshlarM);
         SetF(m, "_DetailMode", 2f); SetF(m, "_DetailTiling", dressed ? 2.4f : 6f); SetF(m, "_DetailStrength", 0.9f);
-        SetF(m, "_Smoothness", 0.45f); SetF(m, "_Metallic", 0f); SetF(m, "_EnvStrength", 0.06f); SetF(m, "_Cavity", 0.9f);
+        SetF(m, "_Smoothness", 0.4f); SetF(m, "_Metallic", 0f); SetF(m, "_EnvStrength", 0.05f); SetF(m, "_Cavity", 0.8f);
         SetF(m, "_V10Applied", Marker);
     }
 
@@ -315,8 +342,15 @@ public static class SnakeRoomV10
     static HashSet<string> LoadScanSaved()
     {
         var set = new HashSet<string>();
+        scanOrig.Clear();
         if (File.Exists(ScanBackupFile))
-            foreach (var line in File.ReadAllLines(ScanBackupFile)) { int bar = line.IndexOf('|'); if (bar > 0) set.Add(line.Substring(0, bar)); }
+            foreach (var line in File.ReadAllLines(ScanBackupFile))
+            {
+                int bar = line.IndexOf('|');
+                if (bar <= 0) continue;
+                set.Add(line.Substring(0, bar));
+                scanOrig[line.Substring(0, bar)] = line.Split('|');
+            }
         return set;
     }
 
@@ -489,6 +523,8 @@ public static class SnakeRoomV10
             go.name = "Candelabra_" + (i + 1);
             go.transform.SetParent(group, false);
             go.transform.localRotation = Quaternion.Euler(0f, i == 0 ? 135f : 225f, 0f);
+            PrefabUtility.UnpackPrefabInstance(go, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+            KeepTallestOnly(go);        // the file holds three different candle holders side by side; we want only the big candelabra
             foreach (var c in go.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
             foreach (var r in go.GetComponentsInChildren<Renderer>(true))
             {
@@ -506,11 +542,109 @@ public static class SnakeRoomV10
             any = false;
             foreach (var r in go.GetComponentsInChildren<Renderer>(true)) { if (!r.enabled) continue; if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds); }
             go.transform.localPosition = spots[i];
-            any = false;
-            foreach (var r in go.GetComponentsInChildren<Renderer>(true)) { if (!r.enabled) continue; if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds); }
-            if (any) go.transform.position -= new Vector3(0f, b.min.y - room.transform.position.y, 0f);      // feet exactly on the floor (room floor top = room y)
+            var bb = BoundsOf(go);
+            var wp = room.transform.TransformPoint(spots[i]);
+            go.transform.position += new Vector3(wp.x - bb.center.x, room.transform.position.y - bb.min.y, wp.z - bb.center.z);      // centred on the spot, feet exactly on the floor
         }
         return group.childCount;
+    }
+
+    /// <summary>The model files of the collection hold several objects side by side. Keeps only the tallest mesh and deletes the others.</summary>
+    static void KeepTallestOnly(GameObject go)
+    {
+        var rends = new List<Renderer>(go.GetComponentsInChildren<Renderer>(true));
+        if (rends.Count < 2) return;
+        Renderer best = null; float h = -1f;
+        foreach (var r in rends) if (r.bounds.size.y > h) { h = r.bounds.size.y; best = r; }
+        foreach (var r in rends)
+            if (r != best && r != null && r.gameObject != go && !best.transform.IsChildOf(r.transform)) Object.DestroyImmediate(r.gameObject);
+    }
+
+    // ------------------------------------------------------------------ fire bowl: real brass chalice (CC0) instead of the plain cylinder
+
+    /// <summary>The fire bowl's visual: the grey cylinder "Base" is only switched off (renderer), never deleted (collider, scripts and references stay), and a brass chalice scan stands in its place.
+    /// The flame, coals, embers and the fire light are not touched, so the fire lighting and the dark/light mechanic work exactly as before.</summary>
+    static int BuildFireBowls(Scene scene, Shader sh)
+    {
+        if (!scene.IsValid() || sh == null) return 0;
+        var model = AssetDatabase.LoadAssetAtPath<GameObject>(GobletDir + "/brass_goblets.fbx");
+        if (model == null) { Debug.LogWarning(Tag + " BOWL: brass_goblets.fbx is not in the project; the fire bowl keeps its old look."); return 0; }
+        ImportTex(GobletDir + "/brass_goblet_01_a.png", false, 1024);
+        ImportTex(GobletDir + "/brass_goblet_01_n.png", true, 1024);
+        Material mat = ChaliceMaterial(sh);
+        int n = 0;
+        foreach (var root in scene.GetRootGameObjects())
+            foreach (var t in root.GetComponentsInChildren<Transform>(true))
+            {
+                if (t == null || t.name != "FireBowl") continue;
+                var old = t.Find(ChaliceName);
+                if (old != null) Object.DestroyImmediate(old.gameObject);
+                var go = (GameObject)PrefabUtility.InstantiatePrefab(model);
+                PrefabUtility.UnpackPrefabInstance(go, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+                go.name = ChaliceName;
+                go.transform.SetParent(t, false);
+                go.transform.localRotation = Quaternion.identity;
+                go.transform.localScale = Vector3.one;
+                // keep only goblet 01
+                var rends = new List<Renderer>(go.GetComponentsInChildren<Renderer>(true));
+                Renderer keep = null;
+                foreach (var r in rends) if (r.gameObject.name.ToLowerInvariant().Contains("goblet_01")) keep = r;
+                if (keep == null && rends.Count > 0) keep = rends[0];
+                foreach (var r in rends) if (r != keep && r.gameObject != go) Object.DestroyImmediate(r.gameObject);
+                foreach (var c in go.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
+                foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+                {
+                    var mats = new Material[r.sharedMaterials.Length];
+                    for (int k = 0; k < mats.Length; k++) mats[k] = mat;
+                    r.sharedMaterials = mats;
+                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    r.receiveShadows = false;
+                }
+                // size: the chalice is 27 cm in the file; stand it about 1.05 m tall (the flame sits at 1.25 m), feet on the floor, centred under the flame
+                Bounds b = BoundsOf(go);
+                if (b.size.y > 0.001f) go.transform.localScale = Vector3.one * Mathf.Clamp(1.05f / b.size.y, 0.01f, 100f);
+                b = BoundsOf(go);
+                go.transform.position += new Vector3(t.position.x - b.center.x, t.position.y - b.min.y, t.position.z - b.center.z);
+                var baseT = t.Find("Base");
+                if (baseT != null) { var br = baseT.GetComponent<Renderer>(); if (br != null) br.enabled = false; }
+                n++;
+            }
+        return n;
+    }
+
+    static Bounds BoundsOf(GameObject go)
+    {
+        Bounds b = new Bounds(go.transform.position, Vector3.zero); bool any = false;
+        foreach (var r in go.GetComponentsInChildren<Renderer>(true)) { if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds); }
+        return b;
+    }
+
+    static Material ChaliceMaterial(Shader sh)
+    {
+        string path = Root + "/CC0/V10_Chalice.mat";
+        var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (m != null) return m;
+        m = new Material(sh) { name = "V10_Chalice" };
+        if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(GobletDir + "/brass_goblet_01_a.png"));
+        if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", Color.white);
+        Set(m, "_DetailNormal", AssetDatabase.LoadAssetAtPath<Texture2D>(GobletDir + "/brass_goblet_01_n.png"));
+        SetF(m, "_DetailMode", 1f); SetF(m, "_DetailUVScale", 1f); SetF(m, "_DetailStrength", 0.8f);
+        SetF(m, "_Smoothness", 0.5f); SetF(m, "_Metallic", 0.85f); SetF(m, "_EnvStrength", 0.3f); SetF(m, "_Cavity", 0.4f);
+        SetF(m, "_V10Applied", Marker);
+        AssetDatabase.CreateAsset(m, path);
+        return AssetDatabase.LoadAssetAtPath<Material>(path);
+    }
+
+    static void RemoveChalice(Scene scene)
+    {
+        if (!scene.IsValid()) return;
+        foreach (var root in scene.GetRootGameObjects())
+            foreach (var t in root.GetComponentsInChildren<Transform>(true))
+                if (t != null && t.name == "FireBowl")
+                {
+                    var c = t.Find(ChaliceName); if (c != null) Object.DestroyImmediate(c.gameObject);
+                    var b = t.Find("Base"); if (b != null) { var r = b.GetComponent<Renderer>(); if (r != null) r.enabled = true; }
+                }
     }
 
     static void RemoveProps(Scene scene)
@@ -547,7 +681,7 @@ public static class SnakeRoomV10
         return null;
     }
 
-    static Material TrimMaterial()
+    internal static Material TrimMaterial()
     {
         const string path = Root + "/V10_TrimStone.mat";
         var existing = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -573,7 +707,15 @@ public static class SnakeRoomV10
         return AssetDatabase.LoadAssetAtPath<Material>(path);
     }
 
-    static void AddPiece(Transform parent, string name, Mesh mesh, Material mat, Vector3 pos, float yaw, float length)
+    internal static bool TrimKit(out Mesh plinth, out Mesh cornice, out Material mat)
+    {
+        plinth = AssetDatabase.LoadAssetAtPath<Mesh>(MeshDir + "/V10_Plinth.asset");
+        cornice = AssetDatabase.LoadAssetAtPath<Mesh>(MeshDir + "/V10_Cornice.asset");
+        mat = TrimMaterial();
+        return plinth != null && cornice != null && mat != null;
+    }
+
+    internal static void AddPiece(Transform parent, string name, Mesh mesh, Material mat, Vector3 pos, float yaw, float length)
     {
         var go = new GameObject(name);
         go.transform.SetParent(parent, false);

@@ -186,7 +186,8 @@ public static partial class SalazarInstaller
     static readonly object[][] MovedPillars =
     {
         new object[] { "Pillar_4", "PillarDecor_4", 4f, 3f, 4f, 5.5f },
-        new object[] { "Pillar_1", "PillarDecor_1", -4f, -2f, -4f, -4.6f },
+        new object[] { "Pillar_1", "PillarDecor_1", -4f, -4.6f, -4f, -0.3f },     // V10.2: the V9.4 spot (z -4.6) hid the shield from the entrance door; z -0.3 is clear of the door-to-shield and the shield-to-book sight lines
+        new object[] { "Pillar_1", "PillarDecor_1", -4f, -2f, -4f, -0.3f },
     };
 
     /// <summary>Moves the pillars that hid the book and the cage. The book, the cage, the stand and the crystals are not touched. Safe to run again.</summary>
@@ -203,7 +204,7 @@ public static partial class SalazarInstaller
                     if (t.name != n1 && t.name != n2) continue;
                     Vector3 lp = t.localPosition;
                     if (Mathf.Abs(lp.x - nx) < 0.01f && Mathf.Abs(lp.z - nz) < 0.01f) { moved++; continue; }
-                    if (Mathf.Abs(lp.x - ox) > 0.05f || Mathf.Abs(lp.z - oz) > 0.05f) { Debug.LogWarning(Tag + " PILLAR: \"" + t.name + "\" is at " + lp.ToString("0.00") + ", not where expected (" + ox + ", y, " + oz + "); left alone."); continue; }
+                    if (Mathf.Abs(lp.x - ox) > 0.05f || Mathf.Abs(lp.z - oz) > 0.05f) { if (IsKnownPillarSpot(t.name, lp)) { moved++; continue; } Debug.LogWarning(Tag + " PILLAR: \"" + t.name + "\" is at " + lp.ToString("0.00") + ", not where expected (" + ox + ", y, " + oz + "); left alone."); continue; }
                     Undo.RecordObject(t, "Move pillar");
                     t.localPosition = new Vector3(nx, lp.y, nz);
                     EditorUtility.SetDirty(t);
@@ -212,6 +213,16 @@ public static partial class SalazarInstaller
                 }
             if (moved == 0) Debug.LogWarning(Tag + " PILLAR: " + n1 + " was not found; nothing moved.");
         }
+    }
+
+    static bool IsKnownPillarSpot(string name, Vector3 lp)
+    {
+        foreach (var r in MovedPillars)
+        {
+            if ((string)r[0] != name && (string)r[1] != name) continue;
+            if (Mathf.Abs(lp.x - (float)r[4]) < 0.01f && Mathf.Abs(lp.z - (float)r[5]) < 0.01f) return true;
+        }
+        return false;
     }
 
     static void VerifyPillar(ref int problems)

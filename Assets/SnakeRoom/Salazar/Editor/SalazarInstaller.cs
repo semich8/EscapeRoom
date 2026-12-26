@@ -351,6 +351,8 @@ public static partial class SalazarInstaller
         BuildShield(scene);
         MoveBlockingPillar(scene);
         try { SnakeRoomV10.ApplyAll(scene); } catch (System.Exception ex) { Debug.LogError(Tag + " V10 visual upgrade failed (everything else is installed): " + ex); }
+        try { SnakeRoomV11.ApplyAll(scene); } catch (System.Exception ex) { Debug.LogError(Tag + " V11 architecture upgrade failed (everything else is installed): " + ex); }
+        try { SnakeRoomV11Replace.ApplyAll(scene); } catch (System.Exception ex) { Debug.LogError(Tag + " V11 mesh replacement failed (everything else is installed): " + ex); }
 
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);
@@ -532,6 +534,8 @@ public static partial class SalazarInstaller
         VerifyCage(ref problems);
         VerifyShield(ref problems);
         VerifyPillar(ref problems);
+        try { SnakeRoomV11.Verify(ref problems); } catch (System.Exception ex) { Debug.LogError("[V11] VERIFY failed: " + ex); problems++; }
+        try { SnakeRoomV11Replace.Verify(ref problems); } catch (System.Exception ex) { Debug.LogError("[V11-Replace] VERIFY failed: " + ex); problems++; }
         try { SnakeRoomV10.Verify(ref problems); } catch (System.Exception ex) { Debug.LogError("[V10] VERIFY failed: " + ex); problems++; }
         VerifyWindowCandles(root.transform, ref problems);
         VerifyV8Misc(ref problems);
