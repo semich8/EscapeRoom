@@ -92,7 +92,7 @@ public static partial class SalazarInstaller
         else if (!HasGroups(m)) { Debug.LogError("[Salazar] VERIFY AUDIO: the mixer lacks one of the groups Music / Ambience / SFX / UI."); problems++; }
         else Debug.Log("[Salazar] VERIFY AUDIO: mixer with Music, Ambience, SFX, UI groups found (Resources/SalazarAudio).");
         var amb = UnityEngine.Object.FindFirstObjectByType<SalazarAmbience>(FindObjectsInactive.Include);
-        if (amb == null) { Debug.LogError("[Salazar] VERIFY AUDIO: SalazarAmbience (music + torch crackle) is not in the scene."); problems++; }
+        if (amb == null) { Debug.LogError("[Salazar] VERIFY AUDIO: SalazarAmbience (kept empty since V6) is not in the scene."); problems++; }
         string[] files = Directory.Exists(MixerFolder) ? Directory.GetFiles(MixerFolder) : new string[0];
         int real = 0;
         foreach (var f in files) { string e = Path.GetExtension(f).ToLowerInvariant(); if (e == ".wav" || e == ".mp3" || e == ".ogg") real++; }

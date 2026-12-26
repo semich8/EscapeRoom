@@ -122,6 +122,28 @@ public abstract class SalazarItem : MonoBehaviour
         b.isKinematic = k;
     }
 
+    RigidbodyInterpolation m_Interp = RigidbodyInterpolation.None;
+    bool m_InterpSaved;
+    /// <summary>
+    /// V6: a body with Interpolate that is carried by a MOVING PARENT (the rising / sinking cage) keeps drawing itself at its old physics pose, so it stayed
+    /// under the floor and then fell out of the world. While the parent moves, interpolation is switched off; afterwards it is restored.
+    /// </summary>
+    public void SetCarried(bool carried)
+    {
+        var b = Body != null ? Body : GetComponent<Rigidbody>();
+        if (b == null) return;
+        if (carried)
+        {
+            if (!m_InterpSaved) { m_Interp = b.interpolation; m_InterpSaved = true; }
+            b.interpolation = RigidbodyInterpolation.None;
+        }
+        else if (m_InterpSaved)
+        {
+            b.interpolation = m_Interp;
+            m_InterpSaved = false;
+        }
+    }
+
     /// <summary>The starting place was moved (the cage is built around the book where the room put it): remember the new place and go there.</summary>
     public void SetHome(Vector3 pos, Quaternion rot)
     {

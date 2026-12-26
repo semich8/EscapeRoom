@@ -61,7 +61,11 @@ public class SalazarCage : MonoBehaviour
     readonly System.Collections.Generic.List<Transform> m_Torches = new System.Collections.Generic.List<Transform>();
     bool m_TorchesFound;
     float m_RevealY;
+    readonly System.Collections.Generic.List<Transform> m_Riders = new System.Collections.Generic.List<Transform>();
+    readonly System.Collections.Generic.List<Vector3> m_RiderFinal = new System.Collections.Generic.List<Vector3>();
     const float RevealDepth = 2.4f;
+    Vector3 m_CrystalLocalPos;
+    Quaternion m_CrystalLocalRot = Quaternion.identity;
     public bool GateOpen => !isActiveAndEnabled || Unlocked;
 
     void Awake()
@@ -153,8 +157,44 @@ public class SalazarCage : MonoBehaviour
             m_Room.spellBook.enabled = false;                          // the book's own touch / pointing opening is off too
     }
 
+    /// <summary>V6: the book (and its lectern) travel up WITH the cage. This puts them at their real place (also if the rise was interrupted).</summary>
+    void FinishRiders()
+    {
+        for (int i = 0; i < m_Riders.Count; i++)
+            if (m_Riders[i] != null) m_Riders[i].position = m_RiderFinal[i];
+        m_Riders.Clear();
+        m_RiderFinal.Clear();
+    }
+
+    void CollectRiders()
+    {
+        FinishRiders();
+        if (m_Room == null) return;
+        Transform bookT = m_Room.book;
+        if (bookT != null) m_Riders.Add(bookT);
+        if (m_Room.spellBook != null)
+        {
+            var sb = m_Room.spellBook.transform;
+            if (bookT == null || (sb != bookT && !sb.IsChildOf(bookT))) m_Riders.Add(sb);
+        }
+        foreach (var t in m_Room.GetComponentsInChildren<Transform>(true))        // the old stone lectern of the book
+            if (t.name == "BookStand" && !m_Riders.Contains(t) && (bookT == null || (!t.IsChildOf(bookT) && t != bookT))) m_Riders.Add(t);
+        // a rider that is the child of another rider moves with it: keep only the top ones
+        for (int i = m_Riders.Count - 1; i >= 0; i--)
+            for (int j = 0; j < m_Riders.Count; j++)
+                if (i != j && m_Riders[i] != null && m_Riders[j] != null && m_Riders[i].IsChildOf(m_Riders[j])) { m_Riders.RemoveAt(i); break; }
+        foreach (var r in m_Riders) m_RiderFinal.Add(r.position);
+    }
+
+    void LowerRiders(float depth)
+    {
+        for (int i = 0; i < m_Riders.Count; i++)
+            if (m_Riders[i] != null) m_Riders[i].position = m_RiderFinal[i] + Vector3.down * depth;
+    }
+
     void Restore()
     {
+        FinishRiders();
         if (m_Room == null) return;
         if (m_OrigDistance >= 0f) m_Room.bookOpenDistance = m_OrigDistance;
         if (m_Room.spellBook != null) m_Room.spellBook.enabled = true;
@@ -209,24 +249,37 @@ public class SalazarCage : MonoBehaviour
     {
         if (parts == null) yield break;
         var pt = parts.transform;
-        if (crystal != null) { crystal.SetKinematic(true); crystal.SetGrabbable(false); }
+        if (crystal != null) { crystal.SetCarried(true); crystal.SetKinematic(true); crystal.SetGrabbable(false); }
         SalazarFx.Play(pt.position + Vector3.up * RevealDepth, SalazarFx.Clunk(), 0.9f);
         const float seconds = 2.8f;
+        CollectRiders();
+        LowerRiders(RevealDepth);                          // the book and its lectern start under the floor, inside the cage, and rise together with it
         for (float t = 0f; t < seconds; t += Time.deltaTime)
         {
             float k = Mathf.SmoothStep(0f, 1f, t / seconds);
+            LowerRiders(RevealDepth * (1f - k));
             Vector3 p = pt.position;
             pt.position = new Vector3(p.x, m_RevealY - RevealDepth * (1f - k), p.z);
             if (Wand.Instance != null && Random.value < 0.06f) Wand.Instance.Sparkle(new Color(0.8f, 0.75f, 0.6f), 4);       // a little stone dust
+            Physics.SyncTransforms();
             yield return null;
         }
         Vector3 q = pt.position;
         pt.position = new Vector3(q.x, m_RevealY, q.z);
+        FinishRiders();
+        Debug.Log("[Salazar] Cage: the book rose together with the cage and stands at its real place.");
         if (crystal != null)
         {
+            // V6: the final place comes from the stored local place, never from the transform's current (possibly stale) pose
+            crystal.transform.localPosition = m_CrystalLocalPos;
+            crystal.transform.localRotation = m_CrystalLocalRot;
+            Physics.SyncTransforms();
             crystal.SetHome(crystal.transform.position, crystal.transform.rotation);
+            crystal.SetCarried(false);
             crystal.SetKinematic(false);
             crystal.SetGrabbable(true);
+            foreach (var r in crystal.GetComponentsInChildren<Renderer>(true)) if (r.name != "GlowQuad") r.enabled = true;
+            Debug.Log("[Salazar] Cage: the crystal stands on its stand at " + crystal.transform.position.ToString("0.00") + " (stand at " + (stand != null ? stand.position.ToString("0.00") : "-") + ").");
         }
         SalazarFx.Play(pt.position, SalazarFx.Clack(), 0.7f);
     }
@@ -241,6 +294,7 @@ public class SalazarCage : MonoBehaviour
         if (crystal != null)
         {
             crystal.SetGrabbable(false);                  // a hand that still holds it lets go (the toolkit cancels the selection): no stuck grab
+            crystal.SetCarried(true);
             crystal.SetKinematic(true);
             list.Add(crystal.transform);
         }
@@ -454,6 +508,8 @@ public class SalazarCage : MonoBehaviour
             Transform ct = crystal.transform;
             ct.localPosition = chosen + new Vector3(0f, 1.0f, 0f);
             ct.localRotation = Quaternion.Euler(0f, 0f, 90f);
+            m_CrystalLocalPos = ct.localPosition;
+            m_CrystalLocalRot = ct.localRotation;
             crystal.SetHome(ct.position, ct.rotation);
         }
         if (testSpot != null) testSpot.localPosition = chosen + new Vector3(-1.4f, 0f, 0f);

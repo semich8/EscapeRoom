@@ -25,7 +25,7 @@ public static partial class SalazarInstaller
     const string RootName = "SalazarLegacy";
     const string LayerName = "SalazarKey";
     const string LayerAsset = "Assets/XRI/Settings/Resources/InteractionLayerSettings.asset";
-    const string Tag = "[FINAL POLISH INSTALL V5.1]";
+    const string Tag = "[FINAL POLISH INSTALL V6]";
     const string CorMat = "Assets/SnakeRoom/Materials/Stage16/";   // the corridor's own materials
 
     static readonly Color Green = new Color(0.36f, 0.82f, 0.52f, 1f);     // soft Slytherin green (not neon)
@@ -199,7 +199,7 @@ public static partial class SalazarInstaller
         ice.glow = iceGlow;
 
         // ---- 2. the altar with the socket, next to the exit door (south of it). Waist height.
-        const float ax = 34.95f, az = 5.5f;
+        const float ax = 34.95f, az = 2.5f;       // V6: the altar with the key slot moved to the RIGHT side of the room (the ice chest stays on the left)
         Prim(PrimitiveType.Cube, "Altar", rt, new Vector3(ax, 0.42f, az), new Vector3(0.42f, 0.84f, 0.42f), darkMat, true, null);            // a slim stone pedestal (not a table)
         Prim(PrimitiveType.Cube, "AltarCap", rt, new Vector3(ax, 0.865f, az), new Vector3(0.52f, 0.05f, 0.52f), stoneMat, false, null);
         Prim(PrimitiveType.Cube, "AltarTrim", rt, new Vector3(ax, 0.80f, az), new Vector3(0.46f, 0.03f, 0.46f), brassMat, false, null);
@@ -229,7 +229,7 @@ public static partial class SalazarInstaller
         const float wy = 1.35f;
         var mount = new GameObject("WheelMount");
         mount.transform.SetParent(rt, false);
-        mount.transform.localPosition = new Vector3(35.4f, 0f, 6.5f);
+        mount.transform.localPosition = new Vector3(35.4f, 0f, 1.3f);          // V6: the wheel hangs on the east wall on the right of the exit door (z 1.3, clear of the snake relief at z 2.2+; it was at z 6.5). Same mount, same hinge.
         mount.transform.localRotation = Quaternion.Euler(0f, -90f, 0f);
         var mt = mount.transform;
         Prim(PrimitiveType.Cylinder, "BackPlate", mt, new Vector3(0f, wy, -0.06f), new Vector3(1.5f, 0.015f, 1.5f), darkBronzeMat, false, new Vector3(90f, 0f, 0f));
@@ -347,7 +347,7 @@ public static partial class SalazarInstaller
     }
 
     [MenuItem("Tools/Basilisk/Final Polish/Show installer version")]
-    public static void ShowVersion() { Debug.Log(Tag + " This is the V5.1 installer (cage around the real book, shield by hand, abyss, key slot, wheel, snakes, window, audio)."); }
+    public static void ShowVersion() { Debug.Log(Tag + " This is the V6 installer (cage around the real book, shield by hand, abyss, key slot, wheel, snakes, window, audio)."); }
 
     [MenuItem("Tools/Basilisk/Final Polish/Test/1) Jump to the treasure room (Play mode)")]
     public static void TestJump() { RunTest("jump"); }
@@ -382,7 +382,7 @@ public static partial class SalazarInstaller
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             active = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
         }
-        Debug.Log("[FINAL POLISH VERIFY V5.1] checking: treasure room, cage, shield, abyss, audio, window");
+        Debug.Log("[FINAL POLISH VERIFY V6] checking: treasure room, cage, shield, abyss, audio, window");
         int problems = 0;
         GameObject root = FindRootObject(active);
         if (root == null) { Debug.LogError("[Salazar] VERIFY: the root \"" + RootName + "\" is not in the scene. Run the installer."); return; }
@@ -472,6 +472,12 @@ public static partial class SalazarInstaller
         var abyssC = Object.FindFirstObjectByType<SalazarAbyss>(FindObjectsInactive.Include);
         if (abyssC == null || abyssC.gate == null || abyssC.gate != gateC) { Debug.LogError("[Salazar] VERIFY: the abyss is not linked to its gate."); problems++; }
         else if (abyssC.ringGlows == null || abyssC.ringGlows.Length != 4) { Debug.LogError("[Salazar] VERIFY: the abyss rings are not linked."); problems++; }
+        // V6 checks: the wheel and the key slot are on the RIGHT side (z < 4), the ice chest on the left; handle on the shield's side; crystal on its stand
+        var wheelV = Object.FindFirstObjectByType<SalazarWheel>(FindObjectsInactive.Include);
+        if (wheelV == null || (root.transform.parent != null ? root.transform.parent.InverseTransformPoint(wheelV.transform.position) : wheelV.transform.position).z > 4f) { Debug.LogError("[Salazar] VERIFY: the wheel is not on the right side of the room. Run Install All again."); problems++; }
+        var altarV = FindDeep(root.transform, "Altar");
+        if (altarV == null || (root.transform.parent != null ? root.transform.parent.InverseTransformPoint(altarV.position) : altarV.position).z > 4f) { Debug.LogError("[Salazar] VERIFY: the key altar is not on the right side of the room."); problems++; }
+        Debug.Log("[Salazar] VERIFY: background music = script " + typeof(SalazarMusicPlayer).Name + " (created by itself at game start, one copy, survives scene changes; it is not a scene object).");
         VerifyAudio(ref problems);
         VerifyWindow(ref problems);
         VerifyCage(ref problems);
@@ -656,7 +662,7 @@ public static partial class SalazarInstaller
         Sconce(room, new Vector3(34.0f, 2.0f, 0.3f), new Vector3(0, 0, 1), bronze, flame, glow);
         Sconce(room, new Vector3(29.8f, 2.0f, 7.7f), new Vector3(0, 0, -1), bronze, flame, glow);
         Sconce(room, new Vector3(33.6f, 2.0f, 7.7f), new Vector3(0, 0, -1), bronze, flame, glow);
-        Sconce(room, new Vector3(35.2f, 2.0f, 1.5f), new Vector3(-1, 0, 0), bronze, flame, glow);
+        Sconce(room, new Vector3(35.2f, 2.0f, 6.5f), new Vector3(-1, 0, 0), bronze, flame, glow);      // V6: the torch took the wheel's old place
         Sconce(room, new Vector3(31.6f, 2.0f, 7.7f), new Vector3(0, 0, -1), bronze, flame, glow);
         Sconce(room, new Vector3(31.6f, 2.0f, 0.3f), new Vector3(0, 0, 1), bronze, flame, glow);
         Sconce(room, new Vector3(28.8f, 2.0f, 1.2f), new Vector3(1, 0, 0), bronze, flame, glow);

@@ -15,6 +15,15 @@ public static class SalazarBus
     public enum Bus { Music, Ambience, Sfx, Ui }
 
     public const float MusicLevel = 0.30f;
+    /// <summary>V6: the continuous fire/torch crackle loops were unpleasant and are OFF everywhere (the flames stay as pictures). 1 = the old loudness.</summary>
+    public const float FireLoopLevel = 0f;
+    static AudioClip s_Silent;
+    /// <summary>A one-second silent loop (the old fire loop's place, so nothing else has to change).</summary>
+    public static AudioClip SilentLoop()
+    {
+        if (s_Silent == null) { s_Silent = AudioClip.Create("SilentLoop", 22050, 1, 22050, false); s_Silent.SetData(new float[22050], 0); }
+        return s_Silent;
+    }
     public const float AmbienceLevel = 0.55f;
     public const float SfxLevel = 1.0f;
     public const float UiLevel = 0.8f;

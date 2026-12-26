@@ -3,6 +3,8 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.XR.Interaction.Toolkit.Locomotion.Teleportation;
 using System.Collections.Generic;
+using UnityEngine.InputSystem;
+using UnityEngine.XR.Interaction.Toolkit.Inputs;
 
 /// <summary>
 /// The collapsed part of the corridor, between the end door of the corridor and the treasure room: the floor is gone, three safe stone
@@ -63,7 +65,6 @@ public class SalazarAbyss : MonoBehaviour
         if (m_Water == null && SnakeRoomFreezable.All.Count > 0)
         {
             m_Water = SnakeRoomFreezable.All[0];
-            m_Water.blockedMessage = msgBlocked;           // shown when the player reaches the channel (it does not name the spell)
             m_OrigTask = m_Water.taskText;
             m_OrigHint = m_Water.hintMessage;
             Debug.Log("[Salazar] ABYSS: the water channel was found; teleportation stays off until it is frozen.");
@@ -84,6 +85,7 @@ public class SalazarAbyss : MonoBehaviour
             SnakeRoomUtil.Say(msgFrozen, 6f);
             Debug.Log("[Salazar] ABYSS: the water is frozen -> the gate opens, the teleport stones wake up.");
         }
+        PollTeleportAttempt();
         // the rings light up gradually (after the freeze); before it they are dark
         float want = TeleportEnabled ? 1f : 0f;
         m_RingLevel = Mathf.MoveTowards(m_RingLevel, want, Time.deltaTime / 3f);
@@ -105,6 +107,45 @@ public class SalazarAbyss : MonoBehaviour
                 if (ringGlows != null && i < ringGlows.Length && ringGlows[i] != null)
                     ringGlows[i].SetNow(m_RingLevel * (i == next ? 1f : 0.35f));
             }
+    }
+
+    InputAction m_TeleStick;
+    bool m_TeleLooked, m_StickWasUp;
+    float m_NextBlockedSay;
+
+    /// <summary>
+    /// V6: the explanation "the teleport magic does not work while the water flows" appears only when the player TRIES to teleport (right stick pushed forward) in the corridor
+    /// while the water still flows. The attempt is read from the stick itself, so it is seen even though the teleport is blocked. Once per push, and not more often than every 15 s.
+    /// </summary>
+    void PollTeleportAttempt()
+    {
+        if (TeleportEnabled) return;
+        if (!m_TeleLooked)
+        {
+            m_TeleLooked = true;
+            var mgr = FindAnyObjectByType<InputActionManager>();
+            if (mgr != null)
+                foreach (var asset in mgr.actionAssets)
+                {
+                    if (asset == null) continue;
+                    var a = asset.FindAction("XRI Right Locomotion/Teleport Mode");
+                    if (a != null) { m_TeleStick = a; break; }
+                }
+            if (m_TeleStick == null) Debug.LogWarning("[Salazar] ABYSS: the right stick's teleport action was not found; the 'teleport blocked' message cannot be triggered by the stick.");
+        }
+        var cam = Camera.main;
+        if (cam == null) return;
+        Vector3 lp = Local(cam.transform.position);
+        if (lp.x < 5f || lp.x > 43f || lp.z < 0f || lp.z > 8f) { m_StickWasUp = false; return; }
+        bool up = false;
+        if (m_TeleStick != null && m_TeleStick.enabled) up = m_TeleStick.ReadValue<Vector2>().y > 0.6f;
+        if (up && !m_StickWasUp && Time.time >= m_NextBlockedSay)
+        {
+            m_NextBlockedSay = Time.time + 15f;
+            SnakeRoomUtil.Say(msgBlocked, 5f);
+            Debug.Log("[Salazar] ABYSS: the player tried to teleport while the water flows -> message shown.");
+        }
+        m_StickWasUp = up;
     }
 
     static bool s_AreasOff;

@@ -10,7 +10,7 @@ public static class GameFlowAudio
     public static AudioClip Music(string name) { return Resources.Load<AudioClip>("GameFlowAudio/" + name); }
 
     public static AudioClip Click()   { return SnakeRoomUtil.SelectClip(); }               // the wand's own "select" sound
-    public static AudioClip Fire()    { return SnakeRoomSynth.FireLoop(); }                 // candle crackle, loops
+    public static AudioClip Fire()    { return SalazarBus.FireLoopLevel > 0f ? SnakeRoomSynth.FireLoop() : SalazarBus.SilentLoop(); }   // V6: the continuous crackle is off (silent loop in its place)
     public static AudioClip Gate()    { return SnakeRoomSynth.GateGroan(); }                // heavy stone moving
     public static AudioClip Thud()    { return SnakeRoomSynth.ShieldClang(); }              // the lock
     public static AudioClip Win()     { return SnakeRoomSynth.Success(); }

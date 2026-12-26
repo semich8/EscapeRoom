@@ -11,7 +11,7 @@ public class SalazarLivingWindow : MonoBehaviour
 {
     public Camera pictureCamera;
     public Transform window;                  // the picture's surface
-    public float activeDistance = 14f;
+    public float activeDistance = 16f;
     public float checkEvery = 0.25f;
 
     float m_Next, m_ForceUntil;
@@ -28,8 +28,9 @@ public class SalazarLivingWindow : MonoBehaviour
             if (r != null && r.sharedMaterial != null && r.sharedMaterial.HasProperty("_BaseMap") && r.sharedMaterial.GetTexture("_BaseMap") != tex)
                 r.sharedMaterial.SetTexture("_BaseMap", tex);
         }
+        if (tex != null && !tex.IsCreated()) tex.Create();
         pictureCamera.enabled = true;                      // the first pictures are always drawn, so the window is never an empty rectangle
-        m_ForceUntil = Time.time + 1.0f;
+        m_ForceUntil = Time.time + 2.0f;
     }
 
     void Update()
@@ -40,9 +41,11 @@ public class SalazarLivingWindow : MonoBehaviour
         bool on = Time.time < m_ForceUntil;
         if (cam != null && !on)
         {
-            Vector3 to = window.position - cam.transform.position;
-            float d = to.magnitude;
-            on = d < activeDistance && (d < 3f || Vector3.Dot(cam.transform.forward, to / Mathf.Max(0.01f, d)) > 0.0f);
+            // V6: the picture is drawn whenever the player is in the treasure room or within 'activeDistance' of the window (no "looking at it" test:
+            // that test could leave the picture undrawn = a grey rectangle). The camera is tiny (512 x 384, unlit shapes, no shadows), so it is cheap.
+            float d = Vector3.Distance(window.position, cam.transform.position);
+            on = d < activeDistance;
+            if (on && !pictureCamera.enabled) m_ForceUntil = Time.time + 1.0f;          // a new start always draws for at least a second
         }
         if (pictureCamera.enabled != on)
         {

@@ -97,24 +97,40 @@ public static partial class SalazarInstaller
         RemoveNamed(scene, "SalazarShieldHandle");
         var handleGo = new GameObject("SalazarShieldHandle");
         handleGo.transform.SetParent(shield.transform, false);
-        var sb = new Bounds(shield.transform.position, Vector3.zero);
-        foreach (var rr in shield.GetComponentsInChildren<Renderer>(true)) if (!(rr is ParticleSystemRenderer)) sb.Encapsulate(rr.bounds);
-        float faceR = Mathf.Max(0.12f, Mathf.Min(sb.extents.x, sb.extents.z));
-        float upExt = Mathf.Min(Mathf.Abs(Vector3.Dot(sb.extents, shield.transform.up)), 0.3f);
-        handleGo.transform.position = shield.transform.position + shield.transform.up * upExt + shield.transform.forward * faceR * 0.45f;
-        handleGo.transform.rotation = shield.transform.rotation;
-        handleGo.AddComponent<SalazarCounterScale>();                       // net scale 1 (world metres) even if the shield is scaled
+        // V6: the U handle stands on the SIDE WALL (the right edge, local +x) of the shield, pointing sideways, like the handle of a mug: two short posts leave the edge
+        // and a cross bar joins them, with a clear 8.5 cm gap between the bar and the shield for the fingers. It lies in the shield's own plane, so it never covers the mirror.
+        var st = shield.transform;
+        var lb = new Bounds(Vector3.zero, Vector3.zero);
+        bool lbSet = false;
+        foreach (var rr in shield.GetComponentsInChildren<Renderer>(true))
+        {
+            if (!(rr is MeshRenderer) || !rr.enabled) continue;                                // only solid meshes (no beam lines, particles)
+            string rn = rr.name.ToLowerInvariant();
+            if (rn.Contains("beam") || rn.Contains("halo") || rn.Contains("glow") || rn.Contains("ray") || rn.Contains("light")) continue;
+            var wb = rr.bounds;
+            for (int c = 0; c < 8; c++)
+            {
+                var corner = wb.center + Vector3.Scale(wb.extents, new Vector3((c & 1) == 0 ? -1f : 1f, (c & 2) == 0 ? -1f : 1f, (c & 4) == 0 ? -1f : 1f));
+                var lp = st.InverseTransformPoint(corner);
+                if (!lbSet) { lb = new Bounds(lp, Vector3.zero); lbSet = true; } else lb.Encapsulate(lp);
+            }
+        }
+        if (!lbSet) lb = new Bounds(Vector3.zero, new Vector3(0.4f, 0.04f, 0.4f));
+        Vector3 edgeLocal = new Vector3(lb.max.x, lb.center.y, lb.center.z);                  // the middle of the right side wall
+        handleGo.transform.position = st.TransformPoint(edgeLocal);
+        handleGo.transform.rotation = st.rotation;                                            // handle x = away from the side wall
+        handleGo.AddComponent<SalazarCounterScale>();                                         // net scale 1 (world metres) even if the shield is scaled
         var hBronze = MakeSolid("Shield_HandleBronze", new Color(0.55f, 0.38f, 0.14f));
-        float hw = Mathf.Clamp(faceR * 0.7f, 0.09f, 0.16f);                 // total width of the U
-        const float hh = 0.045f, th = 0.022f;                               // height above the face, thickness
-        foreach (float sx in new[] { -1f, 1f })
-            Prim(PrimitiveType.Cylinder, "Post", handleGo.transform, new Vector3(sx * hw * 0.5f, hh * 0.5f, 0f), new Vector3(th, hh * 0.5f, th), hBronze, false, null);
-        Prim(PrimitiveType.Cylinder, "CrossBar", handleGo.transform, new Vector3(0f, hh, 0f), new Vector3(th, hw * 0.5f + th * 0.5f, th), hBronze, false, new Vector3(0f, 0f, 90f));
-        foreach (float sx in new[] { -1f, 1f })
-            Prim(PrimitiveType.Sphere, "Corner", handleGo.transform, new Vector3(sx * hw * 0.5f, hh, 0f), Vector3.one * th * 1.15f, hBronze, false, null);
-        var hc = handleGo.AddComponent<SphereCollider>();
-        hc.center = new Vector3(0f, hh * 0.6f, 0f);
-        hc.radius = 0.10f;                                                  // a forgiving grab area (10 cm, in world metres thanks to SalazarCounterScale)
+        const float reach = 0.085f, halfLen = 0.065f, th = 0.026f;                            // gap for the fingers, half length of the bar, thickness
+        foreach (float sz in new[] { -1f, 1f })
+        {
+            Prim(PrimitiveType.Cylinder, "Post", handleGo.transform, new Vector3(reach * 0.5f, 0f, sz * halfLen), new Vector3(th, reach * 0.5f, th), hBronze, false, new Vector3(0f, 0f, 90f));
+            Prim(PrimitiveType.Sphere, "Corner", handleGo.transform, new Vector3(reach, 0f, sz * halfLen), Vector3.one * th * 1.2f, hBronze, false, null);
+        }
+        Prim(PrimitiveType.Cylinder, "CrossBar", handleGo.transform, new Vector3(reach, 0f, 0f), new Vector3(th, halfLen, th), hBronze, false, new Vector3(90f, 0f, 0f));
+        var hc = handleGo.AddComponent<BoxCollider>();                                        // the collider covers exactly the U (and a little around it)
+        hc.center = new Vector3(reach * 0.55f, 0f, 0f);
+        hc.size = new Vector3(reach + 0.05f, 0.07f, halfLen * 2f + 0.06f);
         var grab = shield.gameObject.AddComponent<XRGrabInteractable>();
         grab.movementType = XRBaseInteractable.MovementType.Instantaneous;
         grab.interactionLayers = grabMask;

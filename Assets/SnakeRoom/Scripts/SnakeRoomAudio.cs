@@ -314,7 +314,7 @@ public class SnakeRoomAudio : MonoBehaviour
         {
             StartLoop(m_FireBowlSrc, fireLoopClip != null ? fireLoopClip : SnakeRoomSynth.FireLoop());
             m_FireBowlSrc.transform.position = fireBowl.transform.position + Vector3.up * 1f;
-            Fade(m_FireBowlSrc, inside && fireBowl.IsLit ? 0.75f * ambienceVolume : 0f, dt, 1.0f);
+            Fade(m_FireBowlSrc, inside && fireBowl.IsLit ? 0.75f * ambienceVolume * SalazarBus.FireLoopLevel : 0f, dt, 1.0f);
         }
         // torches
         if (m_TorchSrc != null)
@@ -323,7 +323,7 @@ public class SnakeRoomAudio : MonoBehaviour
                 var s = m_TorchSrc[i];
                 if (s == null || torches[i] == null) continue;
                 StartLoop(s, fireLoopClip != null ? fireLoopClip : SnakeRoomSynth.FireLoop());
-                Fade(s, inside ? 0.3f * ambienceVolume * torches[i].Level : 0f, dt, 0.6f);
+                Fade(s, inside ? 0.3f * ambienceVolume * torches[i].Level * SalazarBus.FireLoopLevel : 0f, dt, 0.6f);
             }
         // tail
         if (m_TailSrc != null && tailPass != null)
